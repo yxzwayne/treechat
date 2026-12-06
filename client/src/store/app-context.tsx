@@ -181,7 +181,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         <div
           role="status"
           onClick={clearToast}
-          className="tc-toast fixed right-4 top-4 z-50 max-w-sm cursor-pointer rounded-lg border border-border bg-popover px-3.5 py-2.5 text-sm text-popover-foreground shadow-lg"
+          className="tc-toast fixed right-4 top-4 z-50 max-w-sm cursor-pointer rounded-xl bg-popover px-4 py-2.5 text-sm text-popover-foreground shadow-xl"
         >
           {toast}
         </div>

@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Monitor, Moon, PanelLeftOpen, SquarePen, Sun } from 'lucide-react'
+import { GitBranch, Info, PanelLeftClose, PanelLeftOpen, SquarePen } from 'lucide-react'
 
 import Composer from '@/components/Composer'
 import LeftSidebar from '@/components/LeftSidebar'
 import MessageNode, { type NodeCallbacks } from '@/components/MessageNode'
-import SettingsModal from '@/components/SettingsModal'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { pickEnabledModel } from '@/lib/model-utils'
 import { cn } from '@/lib/utils'
@@ -20,12 +22,12 @@ function lastModelStorageKey(conversationId: string | null): string {
 export default function ConversationView() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { store, theme, cycleTheme, models, defaultModel, labels, refreshConversations, showToast } =
-    useApp()
+  const { store, models, defaultModel, labels, refreshConversations, showToast } = useApp()
   const topology = useTopology(store)
 
   const [leftOpen, setLeftOpen] = useState<boolean>(() => {
     try {
+      if (typeof window !== 'undefined' && window.innerWidth < 768) return false
       const v = localStorage.getItem('treechat-left-open')
       if (v == null) return true
       return v === '1' || v === 'true'
@@ -34,7 +36,6 @@ export default function ConversationView() {
     }
   })
 
-  const [settingsOpen, setSettingsOpen] = useState(false)
   const [preferredModelId, setPreferredModelId] = useState<string | null>(null)
 
   useEffect(() => {
@@ -118,7 +119,10 @@ export default function ConversationView() {
       onSendAllFrom: (parentId, text, primaryModel) => {
         const chosenPrimary = pickEnabledModel(primaryModel, models, defaultModel)
         const targetModels = models.length > 0 ? models : [chosenPrimary]
-        void executeTurn({ mode: 'send', parentId, content: text, models: targetModels }, chosenPrimary)
+        void executeTurn(
+          { mode: 'send', parentId, content: text, models: targetModels },
+          chosenPrimary
+        )
       },
       onRetry: (userNodeId, modelOverride) => {
         const chosen = pickEnabledModel(modelOverride || lastModel, models, defaultModel)
@@ -127,7 +131,10 @@ export default function ConversationView() {
       onRetryAll: (userNodeId, primaryOverride) => {
         const chosenPrimary = pickEnabledModel(primaryOverride || lastModel, models, defaultModel)
         const targetModels = models.length > 0 ? models : [chosenPrimary]
-        void executeTurn({ mode: 'retry', userNodeId, models: targetModels }, chosenPrimary)
+        void executeTurn(
+          { mode: 'retry', userNodeId, models: targetModels },
+          chosenPrimary
+        )
       },
       onEditUser: (targetUserNodeId, newContent, model) => {
         const chosen = pickEnabledModel(model, models, defaultModel)
@@ -152,109 +159,121 @@ export default function ConversationView() {
   )
 
   const root = topology.nodes[topology.rootId]
-  const themeLabel =
-    theme === 'dark'
-      ? 'Switch to light mode'
-      : theme === 'light'
-        ? 'Switch to auto (system)'
-        : 'Switch to dark mode'
+  const totalLeafColumns = topology.subtreeCols.get(topology.rootId) ?? 1
+  const headerTitle = topology.conversationId
+    ? topology.summary?.trim() || 'Untitled conversation'
+    : ''
 
   return (
-    <div className="h-full bg-background text-foreground">
-      <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex h-[var(--topbar-h)] items-center justify-between px-3">
-        <div className="pointer-events-auto flex items-center gap-1.5">
-          {!leftOpen && (
-            <>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setLeftOpen(true)}
-                    aria-label="Open sidebar"
-                  >
-                    <PanelLeftOpen className="size-4" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Open sidebar</TooltipContent>
-              </Tooltip>
+    <div className="h-dvh bg-background text-foreground">
+      {/* Anchored top-left brand + controls: never shift position between collapsed and expanded sidebar */}
+      <div className="fixed left-4 top-0 z-50 flex h-[var(--topbar-h)] items-center gap-2.5">
+        <span className="select-none text-sm font-semibold tracking-tight text-foreground">
+          Treechat
+        </span>
 
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => {
-                      store.resetToDraft()
-                      navigate('/')
-                    }}
-                    aria-label="New chat"
-                  >
-                    <SquarePen className="size-4" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>New chat</TooltipContent>
-              </Tooltip>
-            </>
-          )}
-        </div>
-
-        <div className="pointer-events-auto">
+        <div className="flex items-center gap-1">
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                onClick={cycleTheme}
-                aria-label={themeLabel}
+                onClick={() => setLeftOpen((o) => !o)}
+                aria-label={leftOpen ? 'Close sidebar' : 'Open sidebar'}
               >
-                {theme === 'dark' ? (
-                  <Sun className="size-4" />
-                ) : theme === 'light' ? (
-                  <Monitor className="size-4" />
+                {leftOpen ? (
+                  <PanelLeftClose className="size-4" />
                 ) : (
-                  <Moon className="size-4" />
+                  <PanelLeftOpen className="size-4" />
                 )}
               </Button>
             </TooltipTrigger>
-            <TooltipContent>{themeLabel}</TooltipContent>
+            <TooltipContent>{leftOpen ? 'Close sidebar' : 'Open sidebar'}</TooltipContent>
           </Tooltip>
+
+          {!leftOpen && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => {
+                    store.resetToDraft()
+                    navigate('/')
+                  }}
+                  aria-label="New chat"
+                >
+                  <SquarePen className="size-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>New chat</TooltipContent>
+            </Tooltip>
+          )}
+        </div>
+      </div>
+
+      <header
+        className={cn(
+          'fixed inset-x-0 top-0 z-20 flex h-[var(--topbar-h)] items-center justify-between gap-3 bg-background/85 pr-4 backdrop-blur-sm',
+          leftOpen ? 'pl-[136px] md:left-[var(--sidebar-w)] md:pl-4' : 'pl-[172px]'
+        )}
+      >
+        <div className="flex min-w-0 items-center gap-2">
+          {headerTitle && (
+            <h1 className="truncate text-sm font-medium text-foreground">{headerTitle}</h1>
+          )}
+
+          {root && root.children.length > 0 && totalLeafColumns > 1 && (
+            <Badge variant="accent" className="shrink-0 gap-1 font-normal tabular-nums">
+              <GitBranch className="size-3" />
+              {totalLeafColumns} branches
+            </Badge>
+          )}
         </div>
       </header>
 
-      {leftOpen && (
-        <LeftSidebar
-          onClose={() => setLeftOpen(false)}
-          onOpenSettings={() => setSettingsOpen(true)}
-        />
-      )}
+      {leftOpen && <LeftSidebar onClose={() => setLeftOpen(false)} />}
 
       <main
         className={cn(
-          'h-full overflow-auto px-4 pb-12 pt-[calc(var(--topbar-h)+8px)]',
-          leftOpen && 'ml-[var(--sidebar-w)]'
+          'h-full overflow-auto scroll-pt-[calc(var(--topbar-h)+12px)] px-4 pb-16 pt-[calc(var(--topbar-h)+16px)] pr-10',
+          leftOpen && 'md:ml-[var(--sidebar-w)]'
         )}
       >
         {topology.loading ? (
-          <div className="max-w-[var(--col-w)] rounded-lg border border-border bg-card px-5 py-4 text-sm text-muted-foreground">
-            Loading conversation…
+          <div className="flex max-w-[var(--col-w)] flex-col gap-4">
+            <Skeleton className="h-20 w-full rounded-xl" />
+            <Skeleton className="h-32 w-full rounded-xl" />
           </div>
         ) : !root || root.children.length === 0 ? (
-          <div className="max-w-[var(--col-w)] space-y-3">
-            {topology.conversationId && (
-              <div className="rounded-lg border border-border bg-card px-5 py-4 text-sm text-muted-foreground">
-                This conversation is empty. Send a message below to begin. Edit any user message or
-                retry an assistant response to branch side by side.
+          <div className="mx-auto flex min-h-[calc(100%-3rem)] max-w-[var(--col-w)] flex-col justify-center gap-4">
+            {topology.conversationId ? (
+              <Alert variant="info">
+                <Info />
+                <AlertDescription>
+                  This conversation is empty. Send a message below to begin, or branch later by
+                  editing a prompt or retrying a response.
+                </AlertDescription>
+              </Alert>
+            ) : (
+              <div className="flex flex-col gap-1.5 px-1">
+                <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+                  Start a branching conversation
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  Send to one model or compare every enabled model side by side. Edit any prompt or
+                  retry any reply without losing earlier paths.
+                </p>
               </div>
             )}
+
             <Composer
               placeholder={
                 topology.conversationId
-                  ? 'Send a message'
-                  : 'Start a new branching conversation'
+                  ? 'Send a message…'
+                  : 'Ask a question or explore an idea…'
               }
               models={models}
               defaultModel={defaultModel}
@@ -266,7 +285,7 @@ export default function ConversationView() {
           </div>
         ) : (
           <div className="flex items-start gap-[var(--col-gap)]">
-            {root.children.map((childId) => {
+            {root.children.map((childId, idx) => {
               const cols = topology.subtreeCols.get(childId) ?? 1
               const extra = Math.max(0, cols - 1)
               return (
@@ -286,6 +305,8 @@ export default function ConversationView() {
                     lastModel={lastModel}
                     labels={labels}
                     callbacks={callbacks}
+                    siblingIndex={idx}
+                    siblingCount={root.children.length}
                   />
                 </div>
               )
@@ -293,15 +314,6 @@ export default function ConversationView() {
           </div>
         )}
       </main>
-
-      <SettingsModal
-        open={settingsOpen}
-        onOpenChange={setSettingsOpen}
-        store={store}
-        rootId={topology.rootId}
-        enabledModels={models}
-        modelLabels={labels}
-      />
     </div>
   )
 }

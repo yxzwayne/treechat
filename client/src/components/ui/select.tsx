@@ -16,7 +16,7 @@ const SelectTrigger = React.forwardRef<
     ref={ref}
     data-slot="select-trigger"
     className={cn(
-      'flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 py-1.5 text-sm text-foreground shadow-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1 cursor-pointer',
+      'flex h-9 w-full items-center justify-between gap-2 rounded-lg border-0 bg-secondary/80 px-3 py-1.5 text-sm text-foreground transition-colors placeholder:text-muted-foreground focus-visible:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1 cursor-pointer',
       className
     )}
     {...props}
@@ -38,7 +38,7 @@ const SelectContent = React.forwardRef<
       ref={ref}
       position={position}
       className={cn(
-        'tc-popover-surface relative z-50 max-h-72 min-w-[8rem] overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-lg [transform-origin:var(--radix-select-content-transform-origin)]',
+        'tc-popover-surface relative z-50 max-h-72 min-w-[8rem] overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-xl [transform-origin:var(--radix-select-content-transform-origin)]',
         position === 'popper' && 'translate-y-1',
         className
       )}

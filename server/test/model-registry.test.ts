@@ -4,6 +4,7 @@ import path from 'node:path'
 import type { CatalogModel } from '@treechat/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { openrouterCatalogPath } from '../src/config.js'
 import { ModelRegistry } from '../src/model-registry.js'
 
 const SAMPLE_CATALOG: CatalogModel[] = [
@@ -54,6 +55,30 @@ describe('ModelRegistry', () => {
 
   afterEach(async () => {
     await fs.rm(tmpDir, { recursive: true, force: true })
+  })
+
+  it('refreshes memory and disk and keeps the previous catalog if a refresh fails', async () => {
+    const fetcher = vi.fn(async () => SAMPLE_CATALOG)
+    const registry = new ModelRegistry({ dataDir: tmpDir, fetcher })
+    await registry.init()
+
+    const initialRefresh = registry.refreshCatalog()
+    expect(registry.refreshCatalog()).toBe(initialRefresh)
+    await initialRefresh
+    expect(fetcher).toHaveBeenCalledTimes(1)
+
+    const catalogPath = openrouterCatalogPath(tmpDir)
+    const firstCatalog = await fs.readFile(catalogPath, 'utf8')
+    fetcher.mockRejectedValueOnce(new Error('OpenRouter unavailable'))
+    await expect(registry.refreshCatalog()).rejects.toThrow('OpenRouter unavailable')
+    expect((await registry.searchCatalog({})).total).toBe(SAMPLE_CATALOG.length)
+    expect(await fs.readFile(catalogPath, 'utf8')).toBe(firstCatalog)
+
+    const updatedCatalog = SAMPLE_CATALOG.slice(0, 1)
+    fetcher.mockResolvedValueOnce(updatedCatalog)
+    await registry.refreshCatalog()
+    expect((await registry.searchCatalog({})).models).toEqual(updatedCatalog)
+    expect(JSON.parse(await fs.readFile(catalogPath, 'utf8')).models).toEqual(updatedCatalog)
   })
 
   it('caches catalog in memory and manages enabled/default models', async () => {

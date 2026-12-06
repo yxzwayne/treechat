@@ -1,6 +1,9 @@
 import os from 'node:os'
 import path from 'node:path'
 
+export const DEFAULT_CATALOG_TTL_MS = 60_000
+const MAX_TIMER_DELAY_MS = 2_147_483_647
+
 export type ServerConfig = {
   port: number
   dataDir: string
@@ -24,7 +27,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
   const hasApiKey = Boolean(apiKey)
   const useMock = env.USE_MOCK === '1' || (!env.USE_MOCK && !hasApiKey)
   const port = env.PORT ? Number(env.PORT) : 8787
-  const catalogTtlMs = Number(env.OPENROUTER_MODELS_TTL_MS || 24 * 60 * 60 * 1000)
+  const catalogTtlMs = Number(env.OPENROUTER_MODELS_TTL_MS)
+  const validCatalogTtl = Number.isInteger(catalogTtlMs) && catalogTtlMs > 0 && catalogTtlMs <= MAX_TIMER_DELAY_MS
 
   return {
     port: Number.isFinite(port) && port > 0 ? port : 8787,
@@ -36,7 +40,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     appName: (env.OPENROUTER_APP_NAME || 'TreeChat').trim(),
     serveClient: env.SERVE_CLIENT === '1',
     staticDir: env.STATIC_DIR ? path.resolve(env.STATIC_DIR) : '',
-    catalogTtlMs: Number.isFinite(catalogTtlMs) && catalogTtlMs > 0 ? catalogTtlMs : 24 * 60 * 60 * 1000,
+    catalogTtlMs: validCatalogTtl ? catalogTtlMs : DEFAULT_CATALOG_TTL_MS,
   }
 }
 

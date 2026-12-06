@@ -1,9 +1,11 @@
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AlertCircle, ArrowLeft, Monitor, Moon, RefreshCw, Square, Sun } from 'lucide-react'
+import { AlertCircle, Info, Monitor, Moon, RefreshCw, Square, Sun } from 'lucide-react'
 
 import MarkdownBody from '@/components/MarkdownBody'
 import ModelSelectList from '@/components/ModelSelectList'
+import PageHeader from '@/components/PageHeader'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,8 +32,8 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
@@ -39,11 +41,12 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Separator } from '@/components/ui/separator'
+import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
   TableBody,
@@ -57,11 +60,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useApp } from '@/store/app-context'
 
 const SWATCHES = [
-  { name: 'Background', cls: 'bg-background text-foreground border border-border' },
-  { name: 'Card', cls: 'bg-card text-card-foreground border border-border' },
-  { name: 'Secondary', cls: 'bg-secondary text-secondary-foreground border border-border' },
+  { name: 'Background', cls: 'bg-background text-foreground shadow-xs' },
+  { name: 'Card', cls: 'bg-card text-card-foreground' },
+  { name: 'Secondary', cls: 'bg-secondary text-secondary-foreground' },
   { name: 'Primary (Blue)', cls: 'bg-primary text-primary-foreground' },
-  { name: 'Accent Surface', cls: 'bg-accent text-accent-foreground border border-primary/25' },
+  { name: 'Accent Surface', cls: 'bg-accent text-accent-foreground' },
   { name: 'Destructive', cls: 'bg-destructive text-destructive-foreground' },
 ]
 
@@ -79,50 +82,47 @@ export default function DesignSystemView() {
   const [provider, setProvider] = useState('openai')
 
   return (
-    <div className="min-h-full bg-background text-foreground">
-      <header className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-3">
-          <div className="flex items-center gap-3">
-            <Button type="button" variant="ghost" size="sm" onClick={() => navigate('/')}>
-              <ArrowLeft className="size-4" />
-              Back to chat
-            </Button>
-            <span className="text-base font-semibold tracking-tight">TreeChat Design System</span>
-            <Badge variant="accent">shadcn/ui · Neutral + Blue · Figtree</Badge>
-          </div>
-          <div className="flex items-center gap-1 rounded-lg border border-border bg-card p-1">
-            <Button
-              type="button"
-              variant={theme === 'light' ? 'default' : 'ghost'}
-              size="sm"
-              onClick={() => setTheme('light')}
-            >
-              <Sun className="size-3.5" />
-              Light
-            </Button>
-            <Button
-              type="button"
-              variant={theme === 'dark' ? 'default' : 'ghost'}
-              size="sm"
-              onClick={() => setTheme('dark')}
-            >
-              <Moon className="size-3.5" />
-              Dark
-            </Button>
-            <Button
-              type="button"
-              variant={theme === 'auto' ? 'default' : 'ghost'}
-              size="sm"
-              onClick={() => setTheme('auto')}
-            >
-              <Monitor className="size-3.5" />
-              Auto
-            </Button>
-          </div>
-        </div>
-      </header>
+    <div className="min-h-dvh bg-background text-foreground">
+      <div className="mx-auto flex max-w-5xl flex-col gap-8 px-6 pb-16">
+        <PageHeader
+          title="Design System"
+          description="shadcn/ui · Neutral + Blue · Figtree 15px"
+          backLabel="Back to settings"
+          onBack={() => navigate('/settings')}
+          actions={
+            <div className="flex items-center gap-1 rounded-xl bg-card p-1">
+              <Button
+                type="button"
+                variant={theme === 'light' ? 'default' : 'ghost'}
+                size="sm"
+                onClick={() => setTheme('light')}
+              >
+                <Sun className="size-3.5" />
+                Light
+              </Button>
+              <Button
+                type="button"
+                variant={theme === 'dark' ? 'default' : 'ghost'}
+                size="sm"
+                onClick={() => setTheme('dark')}
+              >
+                <Moon className="size-3.5" />
+                Dark
+              </Button>
+              <Button
+                type="button"
+                variant={theme === 'auto' ? 'default' : 'ghost'}
+                size="sm"
+                onClick={() => setTheme('auto')}
+              >
+                <Monitor className="size-3.5" />
+                Auto
+              </Button>
+            </div>
+          }
+        />
 
-      <main className="mx-auto max-w-5xl space-y-6 p-6">
+        <main className="flex flex-col gap-6">
         <Card>
           <CardHeader>
             <CardTitle>Semantic Tokens</CardTitle>
@@ -144,21 +144,21 @@ export default function DesignSystemView() {
           <CardHeader>
             <CardTitle>Typography</CardTitle>
             <CardDescription>
-              Figtree across all UI and reading prose with <code>letter-spacing: 0.01em</code>, paired
-              with JetBrains Mono for code.
+              Figtree at <code>15px</code> body with <code>letter-spacing: 0.01em</code> and a{' '}
+              <code>12px</code> floor, paired with JetBrains Mono for code.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="flex flex-col gap-3">
             <div className="text-2xl font-semibold">Heading 1 — Branching conversations at full width</div>
             <div className="text-lg font-medium">Heading 2 — Compare sibling responses side by side</div>
             <p className="max-w-2xl text-[15px] leading-relaxed text-foreground/90">
-              Body copy renders in Figtree at comfortable line height for scanning multi-model replies
-              without visual fatigue.
+              Body copy renders in Figtree at 15px with comfortable line height for scanning
+              multi-model replies without visual fatigue.
             </p>
             <div className="text-xs text-muted-foreground">
-              Muted caption text · timestamps · model metadata
+              12px minimum caption · timestamps · model metadata
             </div>
-            <pre className="rounded-md border border-border bg-background p-3 font-mono text-xs">
+            <pre className="rounded-lg bg-background p-3 font-mono text-xs">
               {'{"type":"delete","targetId":"node-123","ts":1760000010000}'}
             </pre>
           </CardContent>
@@ -169,7 +169,7 @@ export default function DesignSystemView() {
             <CardTitle>Buttons & Badges</CardTitle>
             <CardDescription>Unified interactive variants and status indicators.</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center gap-2">
               <Button type="button">Primary</Button>
               <Button type="button" variant="secondary">Secondary</Button>
@@ -178,12 +178,16 @@ export default function DesignSystemView() {
               <Button type="button" variant="destructive">Destructive</Button>
               <Button type="button" variant="link">Link</Button>
               <Button type="button" disabled>Disabled</Button>
-              <Button type="button" variant="outline" size="sm" onClick={() => showToast('Sample toast notification')}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => showToast('Sample toast notification')}
+              >
                 Trigger Toast
               </Button>
             </div>
-            <Separator />
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 pt-2">
               <Badge>Default</Badge>
               <Badge variant="secondary">Secondary</Badge>
               <Badge variant="accent">Stopped</Badge>
@@ -204,21 +208,21 @@ export default function DesignSystemView() {
               tooltips, and <code>prefers-reduced-motion</code> support.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="flex flex-col gap-4">
             <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-md border border-border bg-background p-3">
+              <div className="rounded-lg bg-background p-3">
                 <div className="font-medium text-foreground">Hover</div>
                 <div className="mt-1 font-mono text-muted-foreground">120ms ease · fine pointer</div>
               </div>
-              <div className="rounded-md border border-border bg-background p-3">
+              <div className="rounded-lg bg-background p-3">
                 <div className="font-medium text-foreground">Active press</div>
                 <div className="mt-1 font-mono text-muted-foreground">scale(0.97) · 140ms ease-out</div>
               </div>
-              <div className="rounded-md border border-border bg-background p-3">
+              <div className="rounded-lg bg-background p-3">
                 <div className="font-medium text-foreground">Popovers & menus</div>
                 <div className="mt-1 font-mono text-muted-foreground">0.96→1 · 160ms / 130ms</div>
               </div>
-              <div className="rounded-md border border-border bg-background p-3">
+              <div className="rounded-lg bg-background p-3">
                 <div className="font-medium text-foreground">Dialogs</div>
                 <div className="mt-1 font-mono text-muted-foreground">center · 200ms / 130ms</div>
               </div>
@@ -226,16 +230,18 @@ export default function DesignSystemView() {
 
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs text-muted-foreground">Hover across to test instant-skip tooltips:</span>
-              {(['Retry branch', 'Edit message', 'Branch reply', 'Delete subtree'] as const).map((label) => (
-                <Tooltip key={label}>
-                  <TooltipTrigger asChild>
-                    <Button type="button" variant="outline" size="sm">
-                      {label}
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>{label}</TooltipContent>
-                </Tooltip>
-              ))}
+              {(['Retry branch', 'Edit message', 'Branch reply', 'Delete subtree'] as const).map(
+                (label) => (
+                  <Tooltip key={label}>
+                    <TooltipTrigger asChild>
+                      <Button type="button" variant="outline" size="sm">
+                        {label}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>{label}</TooltipContent>
+                  </Tooltip>
+                )
+              )}
             </div>
           </CardContent>
         </Card>
@@ -245,7 +251,7 @@ export default function DesignSystemView() {
             <CardTitle>Inputs, Menus & Overlays</CardTitle>
             <CardDescription>Radix-backed form controls, popovers, dropdowns, and dialogs.</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="flex flex-col gap-4">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Input placeholder="Search models or rename chat…" />
               <Select value={provider} onValueChange={setProvider}>
@@ -253,9 +259,11 @@ export default function DesignSystemView() {
                   <SelectValue placeholder="Choose provider" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="openai">OpenAI</SelectItem>
-                  <SelectItem value="anthropic">Anthropic</SelectItem>
-                  <SelectItem value="google">Google</SelectItem>
+                  <SelectGroup>
+                    <SelectItem value="openai">OpenAI</SelectItem>
+                    <SelectItem value="anthropic">Anthropic</SelectItem>
+                    <SelectItem value="google">Google</SelectItem>
+                  </SelectGroup>
                 </SelectContent>
               </Select>
             </div>
@@ -276,10 +284,13 @@ export default function DesignSystemView() {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent>
-                  <DropdownMenuItem>Retry</DropdownMenuItem>
-                  <DropdownMenuItem>Retry all enabled models (3)</DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem>Retry with model…</DropdownMenuItem>
+                  <DropdownMenuGroup>
+                    <DropdownMenuItem>Retry</DropdownMenuItem>
+                    <DropdownMenuItem>Retry all enabled models (3)</DropdownMenuItem>
+                  </DropdownMenuGroup>
+                  <DropdownMenuGroup className="mt-1">
+                    <DropdownMenuItem>Retry with model…</DropdownMenuItem>
+                  </DropdownMenuGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
 
@@ -333,16 +344,39 @@ export default function DesignSystemView() {
 
         <Card>
           <CardHeader>
-            <CardTitle>TreeChat Message States</CardTitle>
-            <CardDescription>User card, assistant prose, streaming, stopped, and error states.</CardDescription>
+            <CardTitle>Alerts, Skeletons & Message States</CardTitle>
+            <CardDescription>
+              Feedback callouts, loading placeholders, and TreeChat conversation states.
+            </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="rounded-lg border border-border bg-background p-4">
-              <div className="text-[15px]">Compare append-only JSONL sessions with SQLite WAL.</div>
-              <div className="mt-2 text-xs text-muted-foreground">User</div>
+          <CardContent className="flex flex-col gap-4">
+            <Alert variant="info">
+              <Info />
+              <AlertTitle>Empty conversation</AlertTitle>
+              <AlertDescription>
+                Send a message to create the root branch, or compare multiple models side by side.
+              </AlertDescription>
+            </Alert>
+
+            <Alert variant="destructive">
+              <AlertCircle />
+              <AlertTitle>Upstream model error</AlertTitle>
+              <AlertDescription>
+                Simulated upstream provider failure (429 rate limited). Retry or pick another model.
+              </AlertDescription>
+            </Alert>
+
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-4 w-48" />
+              <Skeleton className="h-16 w-full rounded-xl" />
             </div>
 
-            <div className="rounded-lg border border-border/70 bg-background p-4">
+            <div className="rounded-xl bg-background p-4">
+              <div className="text-[15px]">Compare append-only JSONL sessions with SQLite WAL.</div>
+              <div className="mt-2 text-xs text-muted-foreground">You</div>
+            </div>
+
+            <div className="rounded-xl bg-background/70 p-4">
               <div className="tc-markdown">
                 <MarkdownBody
                   content={`### Append-only JSONL\n\nSingle-file sessions give crash-safe writes and simple diffing.\n\n> Tombstone entries keep deletes non-destructive.`}
@@ -356,14 +390,6 @@ export default function DesignSystemView() {
                   Stop
                 </Button>
               </div>
-            </div>
-
-            <div
-              role="alert"
-              className="flex items-start gap-2.5 rounded-md border border-destructive/35 bg-destructive/10 px-3 py-2.5 text-xs text-destructive"
-            >
-              <AlertCircle className="mt-0.5 size-4 shrink-0" />
-              <span>Simulated upstream provider failure (429 rate limited).</span>
             </div>
 
             <Table>
@@ -389,7 +415,8 @@ export default function DesignSystemView() {
             </Table>
           </CardContent>
         </Card>
-      </main>
+        </main>
+      </div>
     </div>
   )
 }

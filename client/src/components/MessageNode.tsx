@@ -1,6 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
+  Check,
+  Copy,
+  GitBranch,
   Maximize2,
   MessageSquarePlus,
   Minimize2,
@@ -10,6 +13,7 @@ import {
   Trash2,
 } from 'lucide-react'
 
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,10 +29,10 @@ import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
@@ -69,6 +73,8 @@ type Props = {
   lastModel: string
   labels: Record<string, string>
   callbacks: NodeCallbacks
+  siblingIndex?: number
+  siblingCount?: number
 }
 
 const MessageNode = React.memo(function MessageNode({
@@ -82,6 +88,8 @@ const MessageNode = React.memo(function MessageNode({
   lastModel,
   labels,
   callbacks,
+  siblingIndex = 0,
+  siblingCount = 1,
 }: Props) {
   const node = nodes[nodeId]
   const content = useNodeContent(store, nodeId)
@@ -91,6 +99,8 @@ const MessageNode = React.memo(function MessageNode({
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
   const [userExpanded, setUserExpanded] = useState(false)
   const [branchComposerOpen, setBranchComposerOpen] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const copyTimer = useRef<number | null>(null)
 
   const parentAssistantModel = node?.parentId ? nodes[node.parentId]?.model : undefined
   const [editModel, setEditModel] = useState<string>(
@@ -102,6 +112,12 @@ const MessageNode = React.memo(function MessageNode({
       pickEnabledModel(current || parentAssistantModel || lastModel, models, defaultModel)
     )
   }, [parentAssistantModel, lastModel, models, defaultModel])
+
+  useEffect(() => {
+    return () => {
+      if (copyTimer.current !== null) window.clearTimeout(copyTimer.current)
+    }
+  }, [])
 
   const isLongUserContent = useMemo(() => {
     if (!node || node.role !== 'user' || editing || !content) return false
@@ -117,28 +133,46 @@ const MessageNode = React.memo(function MessageNode({
   const isLeaf = node.children.length === 0
   const showComposer = node.role === 'assistant' && !isStreaming && (isLeaf || branchComposerOpen)
 
+  function handleCopy() {
+    if (!content) return
+    void navigator.clipboard?.writeText(content).then(() => {
+      setCopied(true)
+      if (copyTimer.current !== null) window.clearTimeout(copyTimer.current)
+      copyTimer.current = window.setTimeout(() => setCopied(false), 1600)
+    })
+  }
+
   return (
-    <div>
+    <div className="flex flex-col gap-2">
+      {siblingCount > 1 && (
+        <div className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
+          <GitBranch className="size-3 text-primary" />
+          <span className="tabular-nums">
+            Branch {siblingIndex + 1} of {siblingCount}
+          </span>
+        </div>
+      )}
+
       <div
         data-node-id={node.id}
         data-node-role={node.role}
         onClick={() => callbacks.onSelect(node.id)}
         className={cn(
-          'w-full rounded-lg px-5 py-4 transition-colors',
+          'w-full rounded-xl px-5 py-4 transition-colors',
           node.role === 'user'
-            ? 'border border-border bg-card text-card-foreground'
-            : 'border border-transparent bg-transparent hover:border-border/70',
-          isActive && node.role === 'assistant' && 'border-primary/35 bg-card/30',
-          isActive && node.role === 'user' && 'border-primary/50'
+            ? 'bg-card text-card-foreground'
+            : 'bg-transparent',
+          isActive && node.role === 'assistant' && 'bg-card/45',
+          isActive && node.role === 'user' && 'ring-1 ring-primary/35'
         )}
       >
         {editing ? (
-          <div onClick={(e) => e.stopPropagation()} className="space-y-3">
+          <div onClick={(e) => e.stopPropagation()} className="flex flex-col gap-3">
             <Textarea
               rows={4}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              className="resize-y text-sm"
+              className="resize-y text-[15px]"
             />
             <div className="flex flex-wrap items-center justify-end gap-2">
               <ModelSelectList
@@ -192,23 +226,20 @@ const MessageNode = React.memo(function MessageNode({
             )}
 
             {node.status === 'error' && node.error && (
-              <div
-                role="alert"
-                className="mt-3 flex items-start gap-2.5 rounded-md border border-destructive/35 bg-destructive/10 px-3 py-2.5 text-xs text-destructive"
-              >
-                <AlertCircle className="mt-0.5 size-4 shrink-0" />
-                <div className="whitespace-pre-wrap leading-relaxed">{node.error}</div>
-              </div>
+              <Alert variant="destructive" className="mt-3">
+                <AlertCircle />
+                <AlertDescription className="whitespace-pre-wrap">{node.error}</AlertDescription>
+              </Alert>
             )}
           </>
         )}
 
         <div
-          className="mt-3 flex items-center justify-between gap-2 text-xs text-muted-foreground"
+          className="mt-4 flex items-center justify-between gap-2 text-xs text-muted-foreground"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center gap-2 min-w-0">
-            {node.role === 'user' && <span className="font-medium text-muted-foreground">User</span>}
+          <div className="flex min-w-0 items-center gap-2">
+            {node.role === 'user' && <span className="font-medium text-muted-foreground">You</span>}
             {node.role === 'assistant' && node.model && (
               <Badge variant="muted" className="max-w-[240px] truncate font-normal">
                 {labels[node.model] || node.model}
@@ -233,6 +264,27 @@ const MessageNode = React.memo(function MessageNode({
                     <Square className="size-3 fill-current" />
                     Stop
                   </Button>
+                )}
+
+                {content && !isStreaming && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={copied ? 'Copied response' : 'Copy response'}
+                        onClick={handleCopy}
+                      >
+                        {copied ? (
+                          <Check className="size-4 text-primary" />
+                        ) : (
+                          <Copy className="size-4" />
+                        )}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>{copied ? 'Copied' : 'Copy'}</TooltipContent>
+                  </Tooltip>
                 )}
 
                 {!isLeaf && !isStreaming && (
@@ -275,23 +327,26 @@ const MessageNode = React.memo(function MessageNode({
                     </Tooltip>
 
                     <DropdownMenuContent align="end" side="top">
-                      <DropdownMenuItem
-                        onSelect={() => callbacks.onRetry(node.parentId!, node.model || defaultModel)}
-                      >
-                        Retry
-                      </DropdownMenuItem>
-                      {models.length > 1 && (
+                      <DropdownMenuGroup>
                         <DropdownMenuItem
                           onSelect={() =>
-                            callbacks.onRetryAll(node.parentId!, node.model || defaultModel)
+                            callbacks.onRetry(node.parentId!, node.model || defaultModel)
                           }
                         >
-                          Retry all enabled models ({models.length})
+                          Retry
                         </DropdownMenuItem>
-                      )}
-                      <DropdownMenuSeparator />
+                        {models.length > 1 && (
+                          <DropdownMenuItem
+                            onSelect={() =>
+                              callbacks.onRetryAll(node.parentId!, node.model || defaultModel)
+                            }
+                          >
+                            Retry all enabled models ({models.length})
+                          </DropdownMenuItem>
+                        )}
+                      </DropdownMenuGroup>
                       <DropdownMenuSub>
-                        <DropdownMenuSubTrigger>Retry with model</DropdownMenuSubTrigger>
+                        <DropdownMenuSubTrigger className="mt-1">Retry with model</DropdownMenuSubTrigger>
                         <DropdownMenuSubContent>
                           <DropdownMenuRadioGroup
                             value={node.model || defaultModel}
@@ -389,7 +444,7 @@ const MessageNode = React.memo(function MessageNode({
 
       {showComposer && (
         <Composer
-          placeholder={isLeaf ? 'Respond to this branch' : 'Create a new branch from this message'}
+          placeholder={isLeaf ? 'Respond to this branch…' : 'Create a new branch from this message…'}
           models={models}
           defaultModel={defaultModel}
           initialModel={node.model || lastModel || defaultModel}
@@ -408,7 +463,7 @@ const MessageNode = React.memo(function MessageNode({
 
       {node.children.length > 0 && (
         <div className="mt-3 flex items-start gap-[var(--col-gap)]">
-          {node.children.map((childId) => {
+          {node.children.map((childId, idx) => {
             const cols = subtreeCols.get(childId) ?? 1
             const extra = Math.max(0, cols - 1)
             return (
@@ -428,6 +483,8 @@ const MessageNode = React.memo(function MessageNode({
                   lastModel={lastModel}
                   labels={labels}
                   callbacks={callbacks}
+                  siblingIndex={idx}
+                  siblingCount={node.children.length}
                 />
               </div>
             )

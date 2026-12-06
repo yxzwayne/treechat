@@ -16,7 +16,7 @@ const TooltipContent = React.forwardRef<
       ref={ref}
       sideOffset={sideOffset}
       className={cn(
-        'tc-popover-surface z-50 overflow-hidden rounded-md border border-border bg-popover px-2.5 py-1 text-xs text-popover-foreground shadow-md [transform-origin:var(--radix-tooltip-content-transform-origin)]',
+        'tc-popover-surface z-50 overflow-hidden rounded-md bg-popover px-2.5 py-1 text-xs text-popover-foreground shadow-lg [transform-origin:var(--radix-tooltip-content-transform-origin)]',
         className
       )}
       {...props}

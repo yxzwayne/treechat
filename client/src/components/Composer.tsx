@@ -60,7 +60,7 @@ export default function Composer({
   const canSend = text.trim().length > 0 && (models.length > 0 || Boolean(model))
 
   return (
-    <div className="mt-2 rounded-lg border border-border bg-card/60 p-3 transition-colors focus-within:border-primary/60">
+    <div className="mt-2 flex flex-col gap-2 rounded-xl bg-card p-3 transition-shadow focus-within:ring-2 focus-within:ring-ring/50">
       <Textarea
         ref={taRef}
         rows={3}
@@ -74,20 +74,25 @@ export default function Composer({
             handleSend()
           }
         }}
-        className="resize-none overflow-hidden border-0 bg-transparent px-1 py-1 text-[15px] shadow-none focus-visible:ring-0"
+        className="resize-none overflow-hidden rounded-none border-0 bg-transparent px-1 py-1 text-[15px] leading-relaxed shadow-none focus-visible:bg-transparent focus-visible:ring-0"
       />
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5">
-        <ModelSelectList
-          models={models}
-          value={model}
-          labels={labels}
-          onSelect={(m) => setPreferredModel(m)}
-        />
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5">
+        <div className="flex items-center gap-2">
+          <ModelSelectList
+            models={models}
+            value={model}
+            labels={labels}
+            onSelect={(m) => setPreferredModel(m)}
+          />
+          <span className="hidden text-xs text-muted-foreground sm:inline">
+            Enter to send · Shift+Enter for new line
+          </span>
+        </div>
         <div className="flex items-center gap-2">
           {onSendAll && models.length > 1 && (
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               size="sm"
               disabled={!canSend}
               onClick={handleSendAll}

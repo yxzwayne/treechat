@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { CatalogModel, EnabledModelsDetailedResponse } from '@treechat/shared'
-import { ArrowLeft, Monitor, Moon, Sun } from 'lucide-react'
+import { AlertCircle } from 'lucide-react'
 
+import PageHeader from '@/components/PageHeader'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -10,10 +12,12 @@ import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
   TableBody,
@@ -45,7 +49,7 @@ const ALL_PROVIDERS_VALUE = '__all__'
 
 export default function ModelsView() {
   const navigate = useNavigate()
-  const { applyEnabledModelsDetailed, showToast, theme, cycleTheme } = useApp()
+  const { store, applyEnabledModelsDetailed, showToast } = useApp()
 
   const [query, setQuery] = useState('')
   const [provider, setProvider] = useState('')
@@ -62,6 +66,11 @@ export default function ModelsView() {
   const staleNoticeShown = useRef(false)
 
   const enabledSet = useMemo(() => new Set(enabledRows.map((row) => row.id)), [enabledRows])
+
+  function navigateBackToChat() {
+    const activeId = store.getTopology().conversationId
+    navigate(activeId ? `/c/${activeId}` : '/')
+  }
 
   function applyEnabledPayload(payload: EnabledModelsDetailedResponse) {
     setEnabledRows(payload.models || [])
@@ -149,36 +158,30 @@ export default function ModelsView() {
   }
 
   return (
-    <div className="min-h-full bg-background text-foreground">
-      <header className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3">
-          <div className="flex items-center gap-3">
-            <Button type="button" variant="ghost" size="sm" onClick={() => navigate('/')}>
-              <ArrowLeft className="size-4" />
+    <div className="min-h-dvh bg-background text-foreground">
+      <div className="mx-auto flex max-w-6xl flex-col gap-8 px-6 pb-16">
+        <PageHeader
+          title="Models"
+          description="Search the OpenRouter catalog, choose enabled models, and pick your default."
+          backLabel="Back to settings"
+          onBack={() => navigate('/settings')}
+          actions={
+            <Button type="button" variant="secondary" size="sm" onClick={navigateBackToChat}>
               Back to chat
             </Button>
-            <span className="text-base font-semibold tracking-tight">Models</span>
-          </div>
-          <Button type="button" variant="ghost" size="icon" onClick={cycleTheme} aria-label="Toggle theme">
-            {theme === 'dark' ? (
-              <Sun className="size-4" />
-            ) : theme === 'light' ? (
-              <Monitor className="size-4" />
-            ) : (
-              <Moon className="size-4" />
-            )}
-          </Button>
-        </div>
-      </header>
+          }
+        />
 
-      <main className="mx-auto max-w-6xl space-y-6 p-6">
+        <main className="flex flex-col gap-6">
         <Card>
           <CardHeader>
             <CardTitle>Add model</CardTitle>
-            <CardDescription>Search the cached OpenRouter catalog by name, ID, or provider.</CardDescription>
+            <CardDescription>
+              Search the cached OpenRouter catalog by name, ID, or provider.
+            </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_220px]">
+          <CardContent className="flex flex-col gap-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_220px]">
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -193,22 +196,29 @@ export default function ModelsView() {
                   <SelectValue placeholder="All providers" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={ALL_PROVIDERS_VALUE}>All providers</SelectItem>
-                  {providers.map((entry) => (
-                    <SelectItem key={entry} value={entry}>
-                      {entry}
-                    </SelectItem>
-                  ))}
+                  <SelectGroup>
+                    <SelectItem value={ALL_PROVIDERS_VALUE}>All providers</SelectItem>
+                    {providers.map((entry) => (
+                      <SelectItem key={entry} value={entry}>
+                        {entry}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
                 </SelectContent>
               </Select>
             </div>
 
-            <div className="text-xs text-muted-foreground">
+            <div className="text-xs text-muted-foreground tabular-nums">
               {searchLoading
                 ? 'Loading models…'
                 : `Showing ${searchRows.length} of ${searchTotal} models`}
             </div>
-            {searchError && <div className="text-xs text-destructive">{searchError}</div>}
+            {searchError && (
+              <Alert variant="destructive">
+                <AlertCircle />
+                <AlertDescription>{searchError}</AlertDescription>
+              </Alert>
+            )}
 
             <Table>
               <TableHeader>
@@ -239,7 +249,11 @@ export default function ModelsView() {
                           variant={alreadyEnabled ? 'secondary' : 'default'}
                           size="sm"
                           onClick={() =>
-                            void runMutation(row.id, () => enableModel(row.id), 'Failed to enable model')
+                            void runMutation(
+                              row.id,
+                              () => enableModel(row.id),
+                              'Failed to enable model'
+                            )
                           }
                           disabled={alreadyEnabled || mutatingModelId === row.id}
                         >
@@ -270,7 +284,11 @@ export default function ModelsView() {
           </CardHeader>
           <CardContent>
             {enabledLoading ? (
-              <div className="text-sm text-muted-foreground">Loading enabled models…</div>
+              <div className="flex flex-col gap-2">
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+              </div>
             ) : (
               <Table>
                 <TableHeader>
@@ -289,7 +307,9 @@ export default function ModelsView() {
                     <TableRow key={row.id}>
                       <TableCell className="font-mono text-xs">{row.id}</TableCell>
                       <TableCell className="font-medium">{row.name}</TableCell>
-                      <TableCell className="text-muted-foreground">{formatCreated(row.created)}</TableCell>
+                      <TableCell className="tabular-nums text-muted-foreground">
+                        {formatCreated(row.created)}
+                      </TableCell>
                       <TableCell
                         className="max-w-[320px] truncate text-muted-foreground"
                         title={row.description || ''}
@@ -322,7 +342,11 @@ export default function ModelsView() {
                           variant="destructive"
                           size="sm"
                           onClick={() =>
-                            void runMutation(row.id, () => disableModel(row.id), 'Failed to remove model')
+                            void runMutation(
+                              row.id,
+                              () => disableModel(row.id),
+                              'Failed to remove model'
+                            )
                           }
                           disabled={enabledRows.length <= 1 || mutatingModelId === row.id}
                         >
@@ -343,7 +367,8 @@ export default function ModelsView() {
             )}
           </CardContent>
         </Card>
-      </main>
+        </main>
+      </div>
     </div>
   )
 }

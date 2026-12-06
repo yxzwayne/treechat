@@ -5,13 +5,14 @@ import type {
   ModelsResponse,
 } from '@treechat/shared'
 
-import { modelConfigPath, openrouterCatalogPath } from './config.js'
+import { DEFAULT_CATALOG_TTL_MS, modelConfigPath, openrouterCatalogPath } from './config.js'
 import { HttpError } from './errors.js'
 import { defaultEnabledModels, defaultModelId, fallbackModelLabels } from './models.js'
 import { atomicWriteJson, readJsonIfExists } from './storage/fs-utils.js'
 import { Mutex } from './storage/mutex.js'
 
 const OPENROUTER_MODELS_URL = 'https://openrouter.ai/api/v1/models'
+const CATALOG_FETCH_TIMEOUT_MS = 15_000
 const REFRESH_COOLDOWN_MS = 30_000
 
 export type EnabledModelConfig = {
@@ -104,7 +105,10 @@ function normalizeCatalogModel(raw: unknown): CatalogModel | null {
 }
 
 async function defaultFetchOpenRouterCatalog(): Promise<CatalogModel[]> {
-  const response = await fetch(OPENROUTER_MODELS_URL, { headers: { Accept: 'application/json' } })
+  const response = await fetch(OPENROUTER_MODELS_URL, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(CATALOG_FETCH_TIMEOUT_MS),
+  })
   if (!response.ok) {
     throw new Error(`OpenRouter catalog request failed (${response.status})`)
   }
@@ -138,7 +142,7 @@ export class ModelRegistry {
 
   constructor(opts: { dataDir: string; catalogTtlMs?: number; fetcher?: CatalogFetcher }) {
     this.dataDir = opts.dataDir
-    this.catalogTtlMs = opts.catalogTtlMs ?? 24 * 60 * 60 * 1000
+    this.catalogTtlMs = opts.catalogTtlMs ?? DEFAULT_CATALOG_TTL_MS
     this.fetcher = opts.fetcher ?? defaultFetchOpenRouterCatalog
   }
 
@@ -147,6 +151,27 @@ export class ModelRegistry {
       await this.loadConfigUnlocked()
       await this.loadCatalogFromDiskUnlocked()
     })
+  }
+
+  refreshCatalog(): Promise<void> {
+    if (this.refreshPromise) return this.refreshPromise
+    this.lastRefreshAttemptAt = Date.now()
+
+    this.refreshPromise = (async () => {
+      const models = await this.fetcher()
+      const fetchedAtMs = Date.now()
+      const payload: StoredCatalog = {
+        schemaVersion: 1,
+        fetchedAtMs,
+        models,
+      }
+      await atomicWriteJson(openrouterCatalogPath(this.dataDir), payload)
+      this.setCatalogMemory(models, fetchedAtMs)
+    })().finally(() => {
+      this.refreshPromise = null
+    })
+
+    return this.refreshPromise
   }
 
   async getEnabledPayload(): Promise<ModelsResponse> {
@@ -393,29 +418,6 @@ export class ModelRegistry {
     return Date.now() - this.catalogCache.fetchedAtMs > this.catalogTtlMs
   }
 
-  private maybeStartRefresh(force = false): Promise<void> | null {
-    if (this.refreshPromise) return this.refreshPromise
-    const now = Date.now()
-    if (!force && now - this.lastRefreshAttemptAt < REFRESH_COOLDOWN_MS) return null
-    this.lastRefreshAttemptAt = now
-
-    this.refreshPromise = (async () => {
-      const models = await this.fetcher()
-      const fetchedAtMs = Date.now()
-      const payload: StoredCatalog = {
-        schemaVersion: 1,
-        fetchedAtMs,
-        models,
-      }
-      await atomicWriteJson(openrouterCatalogPath(this.dataDir), payload)
-      this.setCatalogMemory(models, fetchedAtMs)
-    })().finally(() => {
-      this.refreshPromise = null
-    })
-
-    return this.refreshPromise
-  }
-
   private async ensureCatalogAvailable(): Promise<{ stale: boolean; fetchedAt: number }> {
     if (!this.catalogCache) {
       await this.lock.runExclusive(() => this.loadCatalogFromDiskUnlocked())
@@ -426,7 +428,8 @@ export class ModelRegistry {
     }
 
     const hasCached = (this.catalogCache?.models.length ?? 0) > 0
-    const refresh = this.maybeStartRefresh(!hasCached)
+    const canRetry = Date.now() - this.lastRefreshAttemptAt >= REFRESH_COOLDOWN_MS
+    const refresh = !hasCached || canRetry ? this.refreshCatalog() : this.refreshPromise
 
     if (!hasCached) {
       if (refresh) {

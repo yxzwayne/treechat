@@ -21,6 +21,7 @@ This freshly seeds `.test-instance-data/` (gitignored) with deterministic JSONL 
 | `/c/00000000-0000-4000-8000-000000000003` | Empty persisted conversation banner + initial Composer |
 | `/c/00000000-0000-4000-8000-000000000004` | Null summary (`Untitled`) for testing inline rename and 100-character validation |
 | `/c/00000000-0000-4000-8000-000000000005` | Deep multi-level branching tree for horizontal scrolling and `--extra-cols` column spacing |
+| `/settings` | Settings page (enabled models overview, editable system prompt, low-visibility Design System link at bottom) |
 | `/models` | Offline catalog search across 12 curated models and 7 providers, enable/remove model, and default model radio toggle |
 | `/design-system` | Interactive gallery of every shadcn/ui component, token, variant, and TreeChat composite state in light and dark themes |
 

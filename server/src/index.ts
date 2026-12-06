@@ -39,7 +39,16 @@ async function main(): Promise<void> {
     console.log(`[server] listening on http://localhost:${config.port} (data: ${config.dataDir})`)
   })
 
+  const refreshCatalog = () => {
+    void modelRegistry.refreshCatalog().catch((err) => {
+      console.warn('[server] OpenRouter model catalog refresh failed:', err)
+    })
+  }
+  const catalogRefreshTimer = setInterval(refreshCatalog, config.catalogTtlMs).unref()
+  refreshCatalog()
+
   const shutdown = () => {
+    clearInterval(catalogRefreshTimer)
     turnEngine.abortAll()
     server.close(() => process.exit(0))
   }
