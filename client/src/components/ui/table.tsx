@@ -1,51 +1,67 @@
 import * as React from 'react'
 
-function cx(...parts: Array<string | undefined>): string {
-  return parts.filter(Boolean).join(' ')
-}
+import { cn } from '@/lib/utils'
 
 const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
   ({ className, ...props }, ref) => (
-    <div className="tc-table-wrap">
-      <table ref={ref} className={cx('tc-table', className)} {...props} />
+    <div className="relative w-full overflow-x-auto rounded-lg border border-border bg-background">
+      <table ref={ref} data-slot="table" className={cn('w-full caption-bottom text-sm', className)} {...props} />
     </div>
   )
 )
 Table.displayName = 'Table'
 
 const TableHeader = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
-  ({ className, ...props }, ref) => <thead ref={ref} className={cx('tc-table-header', className)} {...props} />
+  ({ className, ...props }, ref) => (
+    <thead ref={ref} data-slot="table-header" className={cn('bg-muted/60 [&_tr]:border-b', className)} {...props} />
+  )
 )
 TableHeader.displayName = 'TableHeader'
 
 const TableBody = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
-  ({ className, ...props }, ref) => <tbody ref={ref} className={cx('tc-table-body', className)} {...props} />
+  ({ className, ...props }, ref) => (
+    <tbody ref={ref} data-slot="table-body" className={cn('[&_tr:last-child]:border-0', className)} {...props} />
+  )
 )
 TableBody.displayName = 'TableBody'
 
-const TableFooter = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
-  ({ className, ...props }, ref) => <tfoot ref={ref} className={cx('tc-table-footer', className)} {...props} />
-)
-TableFooter.displayName = 'TableFooter'
-
 const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTMLTableRowElement>>(
-  ({ className, ...props }, ref) => <tr ref={ref} className={cx('tc-table-row', className)} {...props} />
+  ({ className, ...props }, ref) => (
+    <tr
+      ref={ref}
+      data-slot="table-row"
+      className={cn('border-b border-border transition-colors hover:bg-muted/40', className)}
+      {...props}
+    />
+  )
 )
 TableRow.displayName = 'TableRow'
 
 const TableHead = React.forwardRef<HTMLTableCellElement, React.ThHTMLAttributes<HTMLTableCellElement>>(
-  ({ className, ...props }, ref) => <th ref={ref} className={cx('tc-table-head', className)} {...props} />
+  ({ className, ...props }, ref) => (
+    <th
+      ref={ref}
+      data-slot="table-head"
+      className={cn(
+        'h-10 px-3 text-left align-middle text-xs font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0',
+        className
+      )}
+      {...props}
+    />
+  )
 )
 TableHead.displayName = 'TableHead'
 
 const TableCell = React.forwardRef<HTMLTableCellElement, React.TdHTMLAttributes<HTMLTableCellElement>>(
-  ({ className, ...props }, ref) => <td ref={ref} className={cx('tc-table-cell', className)} {...props} />
+  ({ className, ...props }, ref) => (
+    <td
+      ref={ref}
+      data-slot="table-cell"
+      className={cn('p-3 align-middle text-sm [&:has([role=checkbox])]:pr-0', className)}
+      {...props}
+    />
+  )
 )
 TableCell.displayName = 'TableCell'
 
-const TableCaption = React.forwardRef<HTMLTableCaptionElement, React.HTMLAttributes<HTMLTableCaptionElement>>(
-  ({ className, ...props }, ref) => <caption ref={ref} className={cx('tc-table-caption', className)} {...props} />
-)
-TableCaption.displayName = 'TableCaption'
-
-export { Table, TableBody, TableCaption, TableCell, TableFooter, TableHead, TableHeader, TableRow }
+export { Table, TableHeader, TableBody, TableRow, TableHead, TableCell }

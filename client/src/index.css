@@ -1,0 +1,496 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * TreeChat Unified Design System Tokens
+ * Neutral grayscale base with blue primary accent, Figtree typography,
+ * and purposeful hover, active, and motion primitives.
+ */
+:root {
+  color-scheme: light;
+
+  --background: #ffffff;
+  --foreground: #171717;
+
+  --card: #f5f5f5;
+  --card-foreground: #171717;
+
+  --popover: #ffffff;
+  --popover-foreground: #171717;
+
+  /* Blue accent + explicit hover / active states */
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --primary-active: #1e40af;
+  --primary-foreground: #ffffff;
+
+  --secondary: #f5f5f5;
+  --secondary-hover: #e5e5e5;
+  --secondary-active: #d4d4d4;
+  --secondary-foreground: #171717;
+
+  --muted: #f5f5f5;
+  --muted-foreground: #737373;
+
+  --accent: #eff6ff;
+  --accent-foreground: #1d4ed8;
+
+  --destructive: #dc2626;
+  --destructive-hover: #b91c1c;
+  --destructive-active: #991b1b;
+  --destructive-foreground: #ffffff;
+
+  --border: #e5e5e5;
+  --input: #d4d4d4;
+  --ring: #2563eb;
+
+  --sidebar: #fafafa;
+  --sidebar-foreground: #171717;
+  --sidebar-hover: #f0f0f0;
+  --sidebar-accent: #e8e8e8;
+  --sidebar-accent-foreground: #171717;
+  --sidebar-border: #e5e5e5;
+
+  --code-bg: #f5f5f5;
+  --link: #2563eb;
+  --link-visited: #1e40af;
+
+  --radius: 0.5rem;
+
+  /* Motion & interaction tokens */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --duration-hover: 120ms;
+  --duration-press: 140ms;
+  --duration-popover: 160ms;
+  --duration-dialog: 200ms;
+  --duration-exit: 130ms;
+  --press-scale: 0.97;
+
+  /* Layout metrics */
+  --topbar-h: 48px;
+  --sidebar-w: 272px;
+  --col-w: min(680px, calc(100vw - 48px));
+  --col-gap: 16px;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --background: #0a0a0a;
+  --foreground: #fafafa;
+
+  --card: #171717;
+  --card-foreground: #fafafa;
+
+  --popover: #171717;
+  --popover-foreground: #fafafa;
+
+  /* Blue accent + explicit hover / active states */
+  --primary: #3b82f6;
+  --primary-hover: #2563eb;
+  --primary-active: #1d4ed8;
+  --primary-foreground: #ffffff;
+
+  --secondary: #262626;
+  --secondary-hover: #303030;
+  --secondary-active: #3a3a3a;
+  --secondary-foreground: #fafafa;
+
+  --muted: #262626;
+  --muted-foreground: #a3a3a3;
+
+  --accent: #172554;
+  --accent-foreground: #93c5fd;
+
+  --destructive: #ef4444;
+  --destructive-hover: #dc2626;
+  --destructive-active: #b91c1c;
+  --destructive-foreground: #ffffff;
+
+  --border: #262626;
+  --input: #303030;
+  --ring: #3b82f6;
+
+  --sidebar: #111111;
+  --sidebar-foreground: #fafafa;
+  --sidebar-hover: #1b1b1b;
+  --sidebar-accent: #242424;
+  --sidebar-accent-foreground: #fafafa;
+  --sidebar-border: #262626;
+
+  --code-bg: #141414;
+  --link: #60a5fa;
+  --link-visited: #93c5fd;
+}
+
+@theme inline {
+  --font-sans: "Figtree", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: "Figtree", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-size: 15px;
+    letter-spacing: 0.01em;
+    margin: 0;
+  }
+}
+
+/*
+ * Interactive button & surface states
+ * Hover is gated to fine pointers so touch taps never get sticky hover states.
+ * Active press applies a subtle 0.97 scale with a strong ease-out curve.
+ */
+.tc-btn {
+  transition:
+    background-color var(--duration-hover) ease,
+    border-color var(--duration-hover) ease,
+    color var(--duration-hover) ease,
+    transform var(--duration-press) var(--ease-out);
+  will-change: transform;
+}
+
+.tc-btn:active:not(:disabled) {
+  transform: scale(var(--press-scale));
+}
+
+.tc-btn-primary:active:not(:disabled) {
+  background-color: var(--primary-active);
+}
+
+.tc-btn-destructive:active:not(:disabled) {
+  background-color: var(--destructive-active);
+}
+
+.tc-btn-secondary:active:not(:disabled),
+.tc-btn-outline:active:not(:disabled),
+.tc-btn-ghost:active:not(:disabled) {
+  background-color: var(--secondary-active);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tc-btn-primary:hover:not(:disabled) {
+    background-color: var(--primary-hover);
+  }
+  .tc-btn-destructive:hover:not(:disabled) {
+    background-color: var(--destructive-hover);
+  }
+  .tc-btn-secondary:hover:not(:disabled),
+  .tc-btn-outline:hover:not(:disabled),
+  .tc-btn-ghost:hover:not(:disabled) {
+    background-color: var(--secondary-hover);
+  }
+  .tc-sidebar-row:hover {
+    background-color: var(--sidebar-hover);
+  }
+}
+
+.tc-sidebar-row {
+  transition:
+    background-color var(--duration-hover) ease,
+    color var(--duration-hover) ease;
+}
+
+.tc-sidebar-row:active {
+  background-color: var(--sidebar-accent);
+}
+
+/*
+ * Origin-aware floating overlays (popovers, dropdowns, selects, tooltips)
+ * Scale starts from 0.96 (never 0) and exits faster than it enters.
+ */
+@keyframes tc-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes tc-overlay-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes tc-surface-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes tc-surface-out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@keyframes tc-dialog-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes tc-dialog-out {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.97);
+  }
+}
+
+.tc-backdrop[data-state="open"] {
+  animation: tc-overlay-in var(--duration-dialog) var(--ease-out) forwards;
+}
+
+.tc-backdrop[data-state="closed"] {
+  animation: tc-overlay-out var(--duration-exit) var(--ease-out) forwards;
+}
+
+.tc-dialog-surface {
+  transform-origin: center;
+}
+
+.tc-dialog-surface[data-state="open"] {
+  animation: tc-dialog-in var(--duration-dialog) var(--ease-out) forwards;
+}
+
+.tc-dialog-surface[data-state="closed"] {
+  animation: tc-dialog-out var(--duration-exit) var(--ease-out) forwards;
+}
+
+.tc-popover-surface[data-state="open"],
+.tc-popover-surface[data-state="delayed-open"] {
+  animation: tc-surface-in var(--duration-popover) var(--ease-out) forwards;
+}
+
+.tc-popover-surface[data-state="instant-open"] {
+  animation: none;
+  opacity: 1;
+  transform: scale(1);
+}
+
+.tc-popover-surface[data-state="closed"] {
+  animation: tc-surface-out var(--duration-exit) var(--ease-out) forwards;
+}
+
+/* Interruptible toast entry via CSS transition + @starting-style */
+.tc-toast {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition:
+    opacity 220ms var(--ease-out),
+    transform 220ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.97);
+  }
+}
+
+/* Reduced motion: drop movement/scale while preserving gentle opacity & color cues */
+@media (prefers-reduced-motion: reduce) {
+  .tc-btn:active:not(:disabled) {
+    transform: none;
+  }
+  .tc-dialog-surface[data-state="open"],
+  .tc-popover-surface[data-state="open"],
+  .tc-popover-surface[data-state="delayed-open"] {
+    animation: tc-overlay-in 140ms ease forwards;
+  }
+  .tc-dialog-surface[data-state="closed"],
+  .tc-popover-surface[data-state="closed"] {
+    animation: tc-overlay-out 100ms ease forwards;
+  }
+  .tc-toast {
+    transform: none;
+    transition: opacity 160ms ease;
+
+    @starting-style {
+      opacity: 0;
+      transform: none;
+    }
+  }
+}
+
+/* Branching tree horizontal packing */
+.tree-column {
+  width: var(--col-w);
+  max-width: var(--col-w);
+  flex: 0 0 var(--col-w);
+  margin-right: calc(var(--extra-cols, 0) * (var(--col-w) + var(--col-gap)));
+}
+
+/* Long user prompt soft-fade clamp */
+.user-content-clamped {
+  max-height: 220px;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 72%, transparent);
+}
+
+/* Editorial Markdown styling for assistant responses */
+.tc-markdown {
+  font-family: var(--font-sans);
+  letter-spacing: 0.01em;
+  font-size: 15px;
+  line-height: 1.62;
+  color: var(--foreground);
+}
+
+.tc-markdown > :first-child {
+  margin-top: 0;
+}
+
+.tc-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.tc-markdown h1,
+.tc-markdown h2,
+.tc-markdown h3,
+.tc-markdown h4 {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 1.15em 0 0.45em;
+  line-height: 1.3;
+}
+
+.tc-markdown h1 { font-size: 1.35rem; }
+.tc-markdown h2 { font-size: 1.18rem; }
+.tc-markdown h3 { font-size: 1.05rem; }
+
+.tc-markdown p {
+  margin: 0 0 0.75rem;
+}
+
+.tc-markdown ul,
+.tc-markdown ol {
+  margin: 0 0 0.75rem 1.35rem;
+  padding: 0;
+}
+
+.tc-markdown ul { list-style-type: disc; }
+.tc-markdown ol { list-style-type: decimal; }
+
+.tc-markdown li {
+  margin: 0.25rem 0;
+}
+
+.tc-markdown a {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.tc-markdown a:visited {
+  color: var(--link-visited);
+}
+
+.tc-markdown code {
+  font-family: var(--font-mono);
+  font-size: max(12px, 0.875em);
+  background: var(--code-bg);
+  padding: 0.12em 0.35em;
+  border-radius: 0.25rem;
+  border: 1px solid var(--border);
+}
+
+.tc-markdown pre {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
+  overflow-x: auto;
+  margin: 0 0 0.85rem;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.tc-markdown pre code {
+  background: transparent;
+  padding: 0;
+  border: 0;
+  font-size: inherit;
+}
+
+.tc-markdown blockquote {
+  margin: 0 0 0.85rem;
+  padding: 0.15rem 0 0.15rem 0.9rem;
+  border-left: 3px solid var(--primary);
+  color: var(--muted-foreground);
+}
+
+.tc-markdown hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 1rem 0;
+}

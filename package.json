@@ -1,0 +1,24 @@
+{
+  "name": "treechat",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev:server": "npm run dev --workspace=@treechat/server",
+    "dev:client": "npm run dev --workspace=@treechat/client",
+    "build:shared": "npm run build --workspace=@treechat/shared",
+    "build:server": "npm run build --workspace=@treechat/server",
+    "build:client": "npm run build --workspace=@treechat/client",
+    "build": "npm run build:shared && npm run build:server && npm run build:client",
+    "start": "SERVE_CLIENT=1 npm run start --workspace=@treechat/server",
+    "test-instance": "npm run test-instance --workspace=@treechat/server",
+    "dev:test-instance": "npm run dev:test-instance --workspace=@treechat/server",
+    "typecheck": "npm run typecheck --workspace=@treechat/shared && npm run typecheck --workspace=@treechat/server && npm run typecheck --workspace=@treechat/client",
+    "test": "npm run build:shared && npm run test --workspace=@treechat/shared && npm run test --workspace=@treechat/server && npm run test --workspace=@treechat/client"
+  }
+}

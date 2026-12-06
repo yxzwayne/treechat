@@ -1,26 +1,30 @@
 {
-  "name": "treechat-server",
-  "version": "0.1.0",
+  "name": "@treechat/server",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "start": "node dist/index.js",
-    "build": "tsc -b",
-    "migrate:pg-to-file": "tsx src/scripts/migrate-pg-to-file.ts"
+    "test-instance": "node dist/test-instance.js",
+    "dev:test-instance": "tsx src/test-instance.ts",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
+    "@treechat/shared": "*",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
-    "express": "^4.19.2",
-    "openai": "^4.67.1",
-    "pg": "^8.12.0"
+    "express": "^4.21.2",
+    "openai": "^4.85.1"
   },
   "devDependencies": {
-    "@types/cors": "^2.8.19",
-    "@types/express": "^5.0.6",
-    "@types/pg": "^8.16.0",
-    "tsx": "^4.16.2",
-    "typescript": "^5.5.4"
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.13.4",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.8"
   }
 }

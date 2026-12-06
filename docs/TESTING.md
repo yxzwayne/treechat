@@ -1,8 +1,8 @@
 # Testing
 
-There is no committed test runner yet.
+All three workspace packages (`shared`, `server`, `client`) run tests via Vitest.
 
-- For bug reports: add a failing regression test (or minimal reproducible check) first, then fix until it passes.
-- Treat `npm run build` as the default correctness gate for both `client/` and `server/`.
-- The client has a minimal Vitest setup; run `cd client && npm test`.
-- If you introduce a new test harness (Jest/etc.), standardize on a single command (for example `npm test`) and consistent filenames (`*.test.ts(x)`), then document it in `README.md`.
+- Run all tests from the repo root: `npm test`
+- Run strict typechecking across all packages: `npm run typecheck`
+- Run a full production build: `npm run build`
+- For bug reports: add a failing regression test first, then fix until `npm test` and `npm run build` pass.

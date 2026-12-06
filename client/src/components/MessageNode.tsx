@@ -1,325 +1,433 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Maximize2, Minimize2, Pencil, RefreshCw, Trash2 } from 'lucide-react'
-import ReactMarkdown from 'react-markdown'
-import { ConversationState, MessageNode as TMessageNode } from '../types'
+import React, { useEffect, useMemo, useState } from 'react'
+import {
+  AlertCircle,
+  Maximize2,
+  MessageSquarePlus,
+  Minimize2,
+  Pencil,
+  RefreshCw,
+  Square,
+  Trash2,
+} from 'lucide-react'
+
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Textarea } from '@/components/ui/textarea'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { pickEnabledModel } from '@/lib/model-utils'
+import { cn } from '@/lib/utils'
+import {
+  type ConversationStore,
+  type NodeMeta,
+  useNodeContent,
+} from '@/store/conversation-store'
 import Composer from './Composer'
+import MarkdownBody from './MarkdownBody'
 import ModelSelectList from './ModelSelectList'
 
-type Props = {
-  node: TMessageNode
-  state: ConversationState
+export type NodeCallbacks = {
   onSelect: (id: string) => void
-  onRetry: (parentId: string, model?: string) => void
-  onRetryAll: (parentId: string, primaryModel?: string) => void
-  onEditUser: (nodeId: string, newContent: string, model: string) => void
   onSendFrom: (parentId: string, text: string, model: string) => void
   onSendAllFrom: (parentId: string, text: string, primaryModel: string) => void
+  onRetry: (userNodeId: string, model?: string) => void
+  onRetryAll: (userNodeId: string, primaryModel?: string) => void
+  onEditUser: (userNodeId: string, newContent: string, model: string) => void
+  onStopNode: (nodeId: string) => void
   onDelete: (nodeId: string) => void
-  models: string[]
-  defaultModel: string
-  lastModel?: string
-  labels?: Record<string, string>
-  subtreeColsMap: Map<string, number>
 }
 
-export default function MessageNode({ node, state, onSelect, onRetry, onRetryAll, onEditUser, onSendFrom, onSendAllFrom, onDelete, models, defaultModel, lastModel, labels, subtreeColsMap }: Props) {
-  const children = useMemo(() => node.children.map(id => state.nodes[id]), [node, state.nodes])
+type Props = {
+  nodeId: string
+  nodes: Record<string, NodeMeta>
+  selectedLeafId: string
+  subtreeCols: Map<string, number>
+  store: ConversationStore
+  models: string[]
+  defaultModel: string
+  lastModel: string
+  labels: Record<string, string>
+  callbacks: NodeCallbacks
+}
+
+const MessageNode = React.memo(function MessageNode({
+  nodeId,
+  nodes,
+  selectedLeafId,
+  subtreeCols,
+  store,
+  models,
+  defaultModel,
+  lastModel,
+  labels,
+  callbacks,
+}: Props) {
+  const node = nodes[nodeId]
+  const content = useNodeContent(store, nodeId)
+
   const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState(node.content)
-  const [confirming, setConfirming] = useState(false)
-  const [editModelOpen, setEditModelOpen] = useState(false)
-  const editMenuRef = useRef<HTMLDivElement | null>(null)
+  const [draft, setDraft] = useState('')
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
   const [userExpanded, setUserExpanded] = useState(false)
+  const [branchComposerOpen, setBranchComposerOpen] = useState(false)
 
-  const cancelDelete = () => setConfirming(false)
-  const confirmDelete = () => { setConfirming(false); onDelete(node.id) }
-
-  const [retryMenuOpen, setRetryMenuOpen] = useState(false)
-  const [retryMenuPane, setRetryMenuPane] = useState<'root' | 'models'>('root')
-  const retryMenuRef = useRef<HTMLDivElement | null>(null)
-  const [retryMenuShiftX, setRetryMenuShiftX] = useState(0)
-  const retryMenuShiftXRef = useRef(0)
-  useEffect(() => {
-    function onDocClick(e: MouseEvent) {
-      if (!editModelOpen) return
-      const el = editMenuRef.current
-      if (!el) { setEditModelOpen(false); return }
-      if (!(e.target instanceof Node)) { setEditModelOpen(false); return }
-      if (!el.contains(e.target)) setEditModelOpen(false)
-    }
-    document.addEventListener('click', onDocClick)
-    return () => { document.removeEventListener('click', onDocClick) }
-  }, [editModelOpen])
-  useEffect(() => {
-    function onDocClick(e: MouseEvent) {
-      if (!retryMenuOpen) return
-      const el = retryMenuRef.current
-      if (!el) { setRetryMenuOpen(false); setRetryMenuPane('root'); return }
-      if (!(e.target instanceof Node)) { setRetryMenuOpen(false); setRetryMenuPane('root'); return }
-      if (!el.contains(e.target)) { setRetryMenuOpen(false); setRetryMenuPane('root') }
-    }
-    document.addEventListener('click', onDocClick)
-    return () => { document.removeEventListener('click', onDocClick) }
-  }, [retryMenuOpen])
+  const parentAssistantModel = node?.parentId ? nodes[node.parentId]?.model : undefined
+  const [editModel, setEditModel] = useState<string>(
+    pickEnabledModel(parentAssistantModel || lastModel, models, defaultModel)
+  )
 
   useEffect(() => {
-    if (!confirming) return
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (!confirming) return
-      if (e.metaKey || e.ctrlKey || e.altKey) return
-      if (e.key === 'Enter') {
-        e.preventDefault()
-        e.stopPropagation()
-        confirmDelete()
-      } else if (e.key === 'Backspace' || e.key === 'Delete') {
-        e.preventDefault()
-        e.stopPropagation()
-        cancelDelete()
-      }
-    }
-    window.addEventListener('keydown', onKeyDown, { capture: true })
-    return () => { window.removeEventListener('keydown', onKeyDown, { capture: true }) }
-  }, [confirming, node.id])
-  useLayoutEffect(() => {
-    if (!retryMenuOpen) {
-      retryMenuShiftXRef.current = 0
-      setRetryMenuShiftX(0)
-      return
-    }
+    setEditModel((current) =>
+      pickEnabledModel(current || parentAssistantModel || lastModel, models, defaultModel)
+    )
+  }, [parentAssistantModel, lastModel, models, defaultModel])
 
-    const el = retryMenuRef.current
-    if (!el) return
-    const boundsEl = el.closest('.tree-pane') as HTMLElement | null
-    const bounds = boundsEl ?? document.documentElement
-    const PAD = 8
-
-    const clamp = () => {
-      const menu = retryMenuRef.current
-      if (!menu) return
-      const boundsRect = bounds.getBoundingClientRect()
-      const rect = menu.getBoundingClientRect()
-      const minLeft = boundsRect.left + PAD
-      const maxRight = boundsRect.right - PAD
-      let next = retryMenuShiftXRef.current
-      if (rect.left < minLeft) next += (minLeft - rect.left)
-      else if (rect.right > maxRight) next += (maxRight - rect.right)
-      next = Math.round(next)
-      if (next !== retryMenuShiftXRef.current) {
-        retryMenuShiftXRef.current = next
-        setRetryMenuShiftX(next)
-      }
-    }
-
-    clamp()
-    // Keep the menu from drifting under fixed sidebars when the tree pane scrolls/resizes.
-    boundsEl?.addEventListener('scroll', clamp, { passive: true })
-    window.addEventListener('resize', clamp)
-    return () => {
-      boundsEl?.removeEventListener('scroll', clamp as any)
-      window.removeEventListener('resize', clamp)
-    }
-  }, [retryMenuOpen, retryMenuPane])
-  const parentAssistantModel = node.parentId ? state.nodes[node.parentId!]?.model : undefined
-  const [editModel, setEditModel] = useState<string>(parentAssistantModel || lastModel || defaultModel)
-
-  const roleClass = node.role === 'user' ? 'node-user' : node.role === 'assistant' ? 'node-assistant' : 'node-system'
-  const isActive = state.selectedLeafId === node.id
-  const roleLabel = node.role.charAt(0).toUpperCase() + node.role.slice(1).toLowerCase()
   const isLongUserContent = useMemo(() => {
-    if (node.role !== 'user') return false
-    if (editing) return false
-    if (!node.content) return false
-    const content = node.content
+    if (!node || node.role !== 'user' || editing || !content) return false
     const lines = content.split('\n')
-    const lineCount = lines.length
     const longestLine = lines.reduce((m, l) => Math.max(m, l.length), 0)
-    return content.length >= 800 || lineCount >= 14 || longestLine >= 240
-  }, [editing, node.content, node.role])
-  useEffect(() => {
-    if (!isLongUserContent && userExpanded) setUserExpanded(false)
-  }, [isLongUserContent, userExpanded])
-  useEffect(() => {
-    if (node.role !== 'user') return
-    setUserExpanded(false)
-  }, [node.content, node.id, node.role])
+    return content.length >= 800 || lines.length >= 14 || longestLine >= 240
+  }, [node, editing, content])
+
+  if (!node) return null
+
+  const isActive = selectedLeafId === node.id
+  const isStreaming = node.status === 'streaming'
+  const isLeaf = node.children.length === 0
+  const showComposer = node.role === 'assistant' && !isStreaming && (isLeaf || branchComposerOpen)
 
   return (
     <div>
-      <div className={`node-card ${roleClass} ${isActive ? 'active' : ''}`} onClick={() => onSelect(node.id)}>
+      <div
+        data-node-id={node.id}
+        data-node-role={node.role}
+        onClick={() => callbacks.onSelect(node.id)}
+        className={cn(
+          'w-full rounded-lg px-5 py-4 transition-colors',
+          node.role === 'user'
+            ? 'border border-border bg-card text-card-foreground'
+            : 'border border-transparent bg-transparent hover:border-border/70',
+          isActive && node.role === 'assistant' && 'border-primary/35 bg-card/30',
+          isActive && node.role === 'user' && 'border-primary/50'
+        )}
+      >
         {editing ? (
-          <div>
-            <textarea className="text-input" rows={4} value={draft} onChange={e => setDraft(e.target.value)} />
-            <div style={{ marginTop: '12px', display: 'flex', gap: 8, alignItems: 'center' }}>
-	              <div style={{ position: 'relative', marginLeft: 'auto' }}>
-	                <button className="button pale" onClick={(e) => { e.stopPropagation(); setRetryMenuOpen(false); setRetryMenuPane('root'); setEditModelOpen(o => !o) }}>Model: {labels?.[editModel] || editModel}</button>
-	                {editModelOpen && (
-	                  <div ref={editMenuRef} className="modal menu model-menu" style={{ position: 'absolute', right: 0, bottom: 'calc(100% + 6px)' }}>
-	                    <div className="menu-pane">
-	                      <ModelSelectList
-	                        models={models}
-	                        value={editModel}
-	                        labels={labels}
-	                        onSelect={(m) => { setEditModel(m); setEditModelOpen(false) }}
-	                      />
-	                    </div>
-	                  </div>
-	                )}
-	              </div>
-	              <button className="button" onClick={() => { setEditing(false) }}>Cancel</button>
-	              <button className="button accent" onClick={() => { setEditing(false); onEditUser(node.id, draft, editModel) }}>Save</button>
+          <div onClick={(e) => e.stopPropagation()} className="space-y-3">
+            <Textarea
+              rows={4}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              className="resize-y text-sm"
+            />
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <ModelSelectList
+                models={models}
+                value={editModel}
+                labels={labels}
+                prefix="Model"
+                align="end"
+                onSelect={setEditModel}
+              />
+              <Button type="button" variant="outline" size="sm" onClick={() => setEditing(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={!draft.trim()}
+                onClick={() => {
+                  setEditing(false)
+                  callbacks.onEditUser(node.id, draft, editModel)
+                }}
+              >
+                Save branch
+              </Button>
             </div>
           </div>
         ) : (
           <>
             {node.role === 'assistant' ? (
-              <div className="node-content markdown">
-                {node.content ? (
-                  <ReactMarkdown
-                    components={{
-                      a: ({ node: _node, href, children, ...props }) => (
-                        <a href={href} target="_blank" rel="noreferrer noopener" {...props}>
-                          {children}
-                        </a>
-                      ),
-                    }}
-                  >
-                    {node.content}
-                  </ReactMarkdown>
-                ) : (
-                  <span style={{ color: 'var(--muted-2)' }}>GENERATING...</span>
+              <div className="tc-markdown">
+                {content ? (
+                  <MarkdownBody content={content} />
+                ) : isStreaming ? (
+                  <span className="inline-flex items-center gap-2 font-sans text-sm text-muted-foreground">
+                    <span className="size-2 animate-pulse rounded-full bg-primary" />
+                    Generating…
+                  </span>
+                ) : node.status === 'error' ? null : (
+                  <span className="font-sans text-sm text-muted-foreground">(empty response)</span>
                 )}
               </div>
             ) : (
-              <div className={`node-content plain ${isLongUserContent ? (userExpanded ? 'long expanded' : 'long') : ''}`}>{node.content || <span style={{ color: 'var(--muted-2)' }}>GENERATING...</span>}</div>
+              <div
+                className={cn(
+                  'whitespace-pre-wrap break-words text-[15px] leading-relaxed',
+                  isLongUserContent && !userExpanded && 'user-content-clamped'
+                )}
+              >
+                {content}
+              </div>
+            )}
+
+            {node.status === 'error' && node.error && (
+              <div
+                role="alert"
+                className="mt-3 flex items-start gap-2.5 rounded-md border border-destructive/35 bg-destructive/10 px-3 py-2.5 text-xs text-destructive"
+              >
+                <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                <div className="whitespace-pre-wrap leading-relaxed">{node.error}</div>
+              </div>
             )}
           </>
         )}
-        <div className="node-header">
-          {node.role !== 'assistant' && (
-            <span className="mono" style={{ paddingRight: node.role === 'user' ? '8px' : undefined }}>{roleLabel}</span>
-          )}
-          <div className="controls" onClick={e => e.stopPropagation()}>
-	            {node.role === 'assistant' && (
-	              <>
-	                {node.model && (
-	                  <span style={{ color: 'var(--muted)', paddingRight: '8px' }}>{labels?.[node.model] || node.model}</span>
-	                )}
-	                {node.parentId && (
-	                  <div style={{ position: 'relative' }}>
-	                    <button
-	                      className="icon-button"
-	                      aria-label="Retry message"
-	                      title="Retry"
-	                      onClick={() => { setEditModelOpen(false); setRetryMenuPane('root'); setRetryMenuOpen(o => !o) }}
-	                    >
-	                      <RefreshCw size={16} strokeWidth={2} />
-	                    </button>
-	                    {retryMenuOpen && (
-	                      <div
-	                        ref={retryMenuRef}
-	                        className="retry-menu-wrap"
-	                        style={{ position: 'absolute', right: 0, bottom: 'calc(100% + 6px)', transform: `translateX(${retryMenuShiftX}px)` }}
-	                      >
-	                        <div className="modal menu retry-menu">
-	                          <div className="menu-pane">
-	                            <button className="menu-item" onClick={() => { setRetryMenuOpen(false); setRetryMenuPane('root'); onRetry(node.parentId!, node.model || defaultModel) }}>
-	                              Retry
-	                            </button>
-	                            <button className="menu-item" onClick={() => { setRetryMenuOpen(false); setRetryMenuPane('root'); onRetryAll(node.parentId!, node.model || defaultModel) }}>
-	                              Retry all enabled models ({models.length})
-	                            </button>
-	                            <button
-	                              className={`menu-item ${retryMenuPane === 'models' ? 'active' : ''}`}
-	                              onClick={() => setRetryMenuPane(p => (p === 'models' ? 'root' : 'models'))}
-	                            >
-	                              Retry with model
-	                            </button>
-	                          </div>
-	                        </div>
-	                        {retryMenuPane === 'models' && (
-	                          <div className="modal menu model-menu">
-	                            <div className="menu-pane">
-	                              <ModelSelectList
-	                                models={models}
-	                                value={node.model || defaultModel}
-	                                labels={labels}
-	                                onSelect={(m) => { setRetryMenuOpen(false); setRetryMenuPane('root'); onRetry(node.parentId!, m) }}
-	                              />
-	                            </div>
-	                          </div>
-	                        )}
-	                      </div>
-	                    )}
-	                  </div>
-	                )}
-	                <button className="icon-button" aria-label="Delete message" title="Delete message" onClick={() => setConfirming(true)}>
-	                  <Trash2 size={16} strokeWidth={2} />
-	                </button>
-	              </>
-	            )}
+
+        <div
+          className="mt-3 flex items-center justify-between gap-2 text-xs text-muted-foreground"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            {node.role === 'user' && <span className="font-medium text-muted-foreground">User</span>}
+            {node.role === 'assistant' && node.model && (
+              <Badge variant="muted" className="max-w-[240px] truncate font-normal">
+                {labels[node.model] || node.model}
+              </Badge>
+            )}
+            {node.status === 'aborted' && <Badge variant="accent">Stopped</Badge>}
+            {node.status === 'error' && <Badge variant="destructive">Error</Badge>}
+          </div>
+
+          <div className="flex items-center gap-1">
+            {node.role === 'assistant' && (
+              <>
+                {isStreaming && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => callbacks.onStopNode(node.id)}
+                    aria-label="Stop generating"
+                    className="h-7 gap-1.5 px-2.5 text-xs"
+                  >
+                    <Square className="size-3 fill-current" />
+                    Stop
+                  </Button>
+                )}
+
+                {!isLeaf && !isStreaming && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant={branchComposerOpen ? 'secondary' : 'ghost'}
+                        size="icon-sm"
+                        aria-label={
+                          branchComposerOpen ? 'Close branch reply box' : 'Reply on a new branch'
+                        }
+                        onClick={() => setBranchComposerOpen((o) => !o)}
+                      >
+                        <MessageSquarePlus className="size-4" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      {branchComposerOpen ? 'Close reply box' : 'Reply on a new branch'}
+                    </TooltipContent>
+                  </Tooltip>
+                )}
+
+                {node.parentId && !isStreaming && (
+                  <DropdownMenu>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label="Retry message"
+                          >
+                            <RefreshCw className="size-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                      </TooltipTrigger>
+                      <TooltipContent>Retry</TooltipContent>
+                    </Tooltip>
+
+                    <DropdownMenuContent align="end" side="top">
+                      <DropdownMenuItem
+                        onSelect={() => callbacks.onRetry(node.parentId!, node.model || defaultModel)}
+                      >
+                        Retry
+                      </DropdownMenuItem>
+                      {models.length > 1 && (
+                        <DropdownMenuItem
+                          onSelect={() =>
+                            callbacks.onRetryAll(node.parentId!, node.model || defaultModel)
+                          }
+                        >
+                          Retry all enabled models ({models.length})
+                        </DropdownMenuItem>
+                      )}
+                      <DropdownMenuSeparator />
+                      <DropdownMenuSub>
+                        <DropdownMenuSubTrigger>Retry with model</DropdownMenuSubTrigger>
+                        <DropdownMenuSubContent>
+                          <DropdownMenuRadioGroup
+                            value={node.model || defaultModel}
+                            onValueChange={(m) => callbacks.onRetry(node.parentId!, m)}
+                          >
+                            {models.map((m) => (
+                              <DropdownMenuRadioItem key={m} value={m}>
+                                {labels[m] || m}
+                              </DropdownMenuRadioItem>
+                            ))}
+                          </DropdownMenuRadioGroup>
+                        </DropdownMenuSubContent>
+                      </DropdownMenuSub>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="Delete message"
+                      onClick={() => setConfirmDeleteOpen(true)}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Delete branch</TooltipContent>
+                </Tooltip>
+              </>
+            )}
+
             {node.role === 'user' && (
               <>
                 {isLongUserContent && (
-                  <button
-                    className="icon-button"
-                    aria-label={userExpanded ? 'Collapse long message' : 'Expand long message'}
-                    title={userExpanded ? 'Collapse' : 'Expand'}
-                    onClick={() => setUserExpanded(e => !e)}
-                  >
-                    {userExpanded ? <Minimize2 size={16} strokeWidth={2} /> : <Maximize2 size={16} strokeWidth={2} />}
-                  </button>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={userExpanded ? 'Collapse long message' : 'Expand long message'}
+                        onClick={() => setUserExpanded((e) => !e)}
+                      >
+                        {userExpanded ? (
+                          <Minimize2 className="size-4" />
+                        ) : (
+                          <Maximize2 className="size-4" />
+                        )}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>{userExpanded ? 'Collapse' : 'Expand'}</TooltipContent>
+                  </Tooltip>
                 )}
-                <button
-                  className="icon-button"
-                  aria-label="Edit message"
-                  title="Edit message"
-                  onClick={() => { setEditing(true); setDraft(node.content) }}
-                >
-                  <Pencil size={16} strokeWidth={2} />
-                </button>
-                <button className="icon-button" aria-label="Delete message" title="Delete message" onClick={() => setConfirming(true)}>
-                  <Trash2 size={16} strokeWidth={2} />
-                </button>
+
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="Edit message"
+                      onClick={() => {
+                        setDraft(content)
+                        setEditing(true)
+                      }}
+                    >
+                      <Pencil className="size-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Edit into a new branch</TooltipContent>
+                </Tooltip>
+
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="Delete message"
+                      onClick={() => setConfirmDeleteOpen(true)}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Delete branch</TooltipContent>
+                </Tooltip>
               </>
             )}
           </div>
         </div>
       </div>
 
-      {node.role === 'assistant' && (
+      {showComposer && (
         <Composer
-          placeholder="Respond to this branch (creates a new branch)"
+          placeholder={isLeaf ? 'Respond to this branch' : 'Create a new branch from this message'}
           models={models}
           defaultModel={defaultModel}
           initialModel={node.model || lastModel || defaultModel}
           labels={labels}
-          onSend={(t, m) => onSendFrom(node.id, t, m)}
-          onSendAll={(t, m) => onSendAllFrom(node.id, t, m)}
+          autoFocus={!isLeaf && branchComposerOpen}
+          onSend={(text, model) => {
+            setBranchComposerOpen(false)
+            callbacks.onSendFrom(node.id, text, model)
+          }}
+          onSendAll={(text, primaryModel) => {
+            setBranchComposerOpen(false)
+            callbacks.onSendAllFrom(node.id, text, primaryModel)
+          }}
         />
       )}
 
-      {children.length > 0 && (
-        <div className="children-row">
-          {children.map(child => {
-            const cols = subtreeColsMap.get(child.id) ?? 1
+      {node.children.length > 0 && (
+        <div className="mt-3 flex items-start gap-[var(--col-gap)]">
+          {node.children.map((childId) => {
+            const cols = subtreeCols.get(childId) ?? 1
             const extra = Math.max(0, cols - 1)
             return (
-              <div className="column" key={child.id} style={{ ['--extra-cols' as any]: extra }}>
+              <div
+                className="tree-column flex flex-col gap-2"
+                key={childId}
+                style={{ ['--extra-cols' as string]: extra }}
+              >
                 <MessageNode
-                  node={child}
-                  state={state}
-                  onSelect={onSelect}
-                  onRetry={onRetry}
-                  onRetryAll={onRetryAll}
-                  onEditUser={onEditUser}
-                  onSendFrom={onSendFrom}
-                  onSendAllFrom={onSendAllFrom}
-                  onDelete={onDelete}
+                  nodeId={childId}
+                  nodes={nodes}
+                  selectedLeafId={selectedLeafId}
+                  subtreeCols={subtreeCols}
+                  store={store}
                   models={models}
                   defaultModel={defaultModel}
                   lastModel={lastModel}
                   labels={labels}
-                  subtreeColsMap={subtreeColsMap}
+                  callbacks={callbacks}
                 />
               </div>
             )
@@ -327,19 +435,23 @@ export default function MessageNode({ node, state, onSelect, onRetry, onRetryAll
         </div>
       )}
 
-      {confirming && (
-        <div className="modal-overlay" onClick={cancelDelete}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
-            <div className="modal-body">
-              Deleting a message deletes EVERY child messages in EVERY branch. Confirmation to delete?
-            </div>
-            <div className="modal-actions">
-              <button className="button pale" onClick={cancelDelete}>No</button>
-              <button className="button danger" onClick={confirmDelete}>Yes</button>
-            </div>
-          </div>
-        </div>
-      )}
+      <AlertDialog open={confirmDeleteOpen} onOpenChange={setConfirmDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this branch?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Deleting a message hides it and every child message in its branch from your
+              conversation and model context.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => callbacks.onDelete(nodeId)}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
-}
+})
+
+export default MessageNode

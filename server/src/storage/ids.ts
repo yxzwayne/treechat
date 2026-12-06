@@ -1,23 +1,20 @@
+import { HttpError } from '../errors.js'
+
 const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/
-const MESSAGE_ID_RE = /^[A-Za-z0-9_-]{1,128}$/
+const NODE_ID_RE = /^[A-Za-z0-9_-]{1,128}$/
 
-export function assertUuid(id: string, label: string): string {
-  const v = String(id || '').trim()
-  if (!UUID_RE.test(v)) {
-    const err = new Error(`${label} must be a UUID`)
-    ;(err as any).status = 400
-    throw err
+export function assertUuid(id: unknown, label: string): string {
+  const value = String(id ?? '').trim()
+  if (!UUID_RE.test(value)) {
+    throw new HttpError(400, `${label} must be a UUID`)
   }
-  return v
+  return value
 }
 
-export function assertMessageId(id: string, label: string): string {
-  const v = String(id || '').trim()
-  if (!MESSAGE_ID_RE.test(v) && !UUID_RE.test(v)) {
-    const err = new Error(`${label} is invalid`)
-    ;(err as any).status = 400
-    throw err
+export function assertNodeId(id: unknown, label: string): string {
+  const value = String(id ?? '').trim()
+  if (!NODE_ID_RE.test(value) && !UUID_RE.test(value)) {
+    throw new HttpError(400, `${label} is invalid`)
   }
-  return v
+  return value
 }
-

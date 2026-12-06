@@ -1,130 +1,204 @@
-import { Role } from '../types'
+import type {
+  CatalogSearchResponse,
+  ConversationListItem,
+  ConversationTree,
+  EnabledModelsDetailedResponse,
+  ModelsResponse,
+  TurnRequest,
+  TurnStreamEvent,
+} from '@treechat/shared'
 
-export async function streamChat(
-  model: string,
-  messages: { role: Role; content: string }[],
-  onDelta: (t: string) => void,
-  opts?: { conversationId?: string, assistantExternalId?: string, signal?: AbortSignal, strict?: boolean }
-) {
-  const res = await fetch('/api/chat', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model,
-      messages,
-      conversationId: opts?.conversationId,
-      assistantExternalId: opts?.assistantExternalId,
-      strict: opts?.strict,
-    }),
-    signal: opts?.signal
-  })
-  if (!res.ok) {
-    const text = await res.text().catch(() => '')
-    throw new Error(`API ${res.status}: ${text}`)
+async function readErrorMessage(response: Response, fallback: string): Promise<string> {
+  const text = await response.text().catch(() => '')
+  if (!text) return fallback
+  try {
+    const parsed = JSON.parse(text) as { error?: string }
+    if (parsed?.error) return parsed.error
+  } catch {
+    // Plain text error body.
   }
-  if (!res.body) throw new Error('API error: empty body')
-  const reader = res.body.getReader()
-  const decoder = new TextDecoder()
-  while (true) {
-    const { value, done } = await reader.read()
-    if (done) break
-    const chunk = decoder.decode(value)
-    onDelta(chunk)
-  }
+  return text
 }
 
-export async function createConversation(): Promise<string> {
-  const res = await fetch('/api/conversations', { method: 'POST' })
-  if (!res.ok) throw new Error('Failed to create conversation')
-  const j = await res.json()
-  return j.id as string
-}
-
-export async function saveSnapshot(conversationId: string, snapshot: any): Promise<void> {
-  const res = await fetch(`/api/conversations/${conversationId}/snapshot`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(snapshot)
-  })
-  if (!res.ok) {
-    const t = await res.text().catch(() => '')
-    throw new Error(`Failed to save snapshot: ${t}`)
+async function requestJson<T>(url: string, init?: RequestInit, fallbackError = 'Request failed'): Promise<T> {
+  const response = await fetch(url, init)
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response, `${fallbackError} (${response.status})`))
   }
+  return (await response.json()) as T
 }
 
-export async function loadLatestSnapshot(): Promise<{ id: string, snapshot: any }> {
-  const res = await fetch('/api/conversations/latest')
-  if (!res.ok) throw new Error('No conversations found')
-  return res.json()
+export function listConversations(): Promise<ConversationListItem[]> {
+  return requestJson('/api/conversations', undefined, 'Failed to list conversations')
 }
 
-export async function loadConversation(id: string): Promise<any> {
-  const res = await fetch(`/api/conversations/${id}`)
-  if (!res.ok) {
-    const t = await res.text().catch(() => '')
-    throw new Error(`Failed to load conversation ${id}: ${t}`)
-  }
-  return res.json()
+export function createConversation(systemPrompt: string): Promise<ConversationTree> {
+  return requestJson(
+    '/api/conversations',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ systemPrompt }),
+    },
+    'Failed to create conversation'
+  )
 }
 
-export async function upsertMessage(conversationId: string, message: { external_id: string, parent_external_id?: string | null, role: Role, content: string, model?: string, created_ts: number }) {
-  const res = await fetch(`/api/conversations/${conversationId}/messages`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(message)
-  })
-  if (!res.ok) {
-    const t = await res.text().catch(() => '')
-    throw new Error(`Failed to upsert message: ${t}`)
-  }
+export function loadConversation(id: string): Promise<ConversationTree> {
+  return requestJson(`/api/conversations/${encodeURIComponent(id)}`, undefined, 'Failed to load conversation')
 }
 
-export async function deleteMessage(conversationId: string, externalId: string): Promise<void> {
-  const res = await fetch(`/api/conversations/${conversationId}/messages/${externalId}`, {
-    method: 'DELETE'
-  })
-  if (!res.ok) {
-    const t = await res.text().catch(() => '')
-    throw new Error(`Failed to delete message: ${t}`)
-  }
-}
-
-export type ConversationListItem = { id: string, preview: string }
-export async function listConversations(): Promise<ConversationListItem[]> {
-  const res = await fetch('/api/conversations')
-  if (!res.ok) {
-    const t = await res.text().catch(() => '')
-    throw new Error(`Failed to list conversations: ${t}`)
-  }
-  return res.json()
-}
-
-export async function getConversationSummary(id: string): Promise<{ id: string, summary: string | null }> {
-  const res = await fetch(`/api/conversations/${id}/summary`)
-  if (!res.ok) {
-    const t = await res.text().catch(() => '')
-    throw new Error(`Failed to get summary: ${t}`)
-  }
-  return res.json()
-}
-
-export async function updateConversationSummary(id: string, summary: string | null): Promise<{ id: string, summary: string | null }> {
-  const res = await fetch(`/api/conversations/${id}/summary`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ summary })
-  })
-  if (!res.ok) {
-    const t = await res.text().catch(() => '')
-    throw new Error(`Failed to update summary: ${t}`)
-  }
-  return res.json()
+export function patchConversation(
+  id: string,
+  patch: { summary?: string | null; systemPrompt?: string }
+): Promise<{ id: string; summary?: string | null; preview?: string; systemPrompt?: string }> {
+  return requestJson(
+    `/api/conversations/${encodeURIComponent(id)}`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    },
+    'Failed to update conversation'
+  )
 }
 
 export async function deleteConversation(id: string): Promise<void> {
-  const res = await fetch(`/api/conversations/${id}`, { method: 'DELETE' })
-  if (!res.ok) {
-    const t = await res.text().catch(() => '')
-    throw new Error(`Failed to delete conversation: ${t}`)
+  await requestJson(`/api/conversations/${encodeURIComponent(id)}`, { method: 'DELETE' }, 'Failed to delete conversation')
+}
+
+export function deleteNodeSubtree(
+  conversationId: string,
+  nodeId: string
+): Promise<{ ok: true; removedIds: string[] }> {
+  return requestJson(
+    `/api/conversations/${encodeURIComponent(conversationId)}/nodes/${encodeURIComponent(nodeId)}`,
+    { method: 'DELETE' },
+    'Failed to delete message'
+  )
+}
+
+export async function abortStream(conversationId: string, nodeId: string): Promise<void> {
+  await fetch(
+    `/api/conversations/${encodeURIComponent(conversationId)}/streams/${encodeURIComponent(nodeId)}/abort`,
+    { method: 'POST' }
+  ).catch(() => {})
+}
+
+export async function streamTurn(
+  conversationId: string,
+  request: TurnRequest,
+  onEvent: (event: TurnStreamEvent) => void,
+  signal?: AbortSignal
+): Promise<void> {
+  const response = await fetch(`/api/conversations/${encodeURIComponent(conversationId)}/turns`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+    signal,
+  })
+
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response, `Turn failed (${response.status})`))
   }
+  if (!response.body) {
+    throw new Error('Server returned an empty stream')
+  }
+
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+
+  const processBuffer = (flushAll: boolean) => {
+    const blocks = buffer.split('\n\n')
+    if (!flushAll) {
+      buffer = blocks.pop() ?? ''
+    } else {
+      buffer = ''
+    }
+    for (const block of blocks) {
+      if (!block.trim()) continue
+      const dataLines: string[] = []
+      for (const line of block.split('\n')) {
+        if (line.startsWith('data:')) {
+          dataLines.push(line.slice(5).trimStart())
+        }
+      }
+      if (dataLines.length === 0) continue
+      const payload = dataLines.join('\n')
+      try {
+        onEvent(JSON.parse(payload) as TurnStreamEvent)
+      } catch {
+        // Ignore malformed SSE frames.
+      }
+    }
+  }
+
+  while (true) {
+    const { value, done } = await reader.read()
+    if (done) break
+    buffer += decoder.decode(value, { stream: true })
+    processBuffer(false)
+  }
+
+  buffer += decoder.decode()
+  processBuffer(true)
+}
+
+// --- Models ---
+
+export function fetchAllowedModels(): Promise<ModelsResponse> {
+  return requestJson('/api/models', undefined, 'Failed to load models')
+}
+
+export function fetchEnabledModelsDetailed(): Promise<EnabledModelsDetailedResponse> {
+  return requestJson('/api/models/enabled', undefined, 'Failed to load enabled models')
+}
+
+export function searchCatalogModels(params: {
+  q?: string
+  provider?: string
+  limit?: number
+  offset?: number
+  random?: boolean
+}): Promise<CatalogSearchResponse> {
+  const query = new URLSearchParams()
+  if (params.q) query.set('q', params.q)
+  if (params.provider) query.set('provider', params.provider)
+  if (typeof params.limit === 'number') query.set('limit', String(params.limit))
+  if (typeof params.offset === 'number') query.set('offset', String(params.offset))
+  if (params.random) query.set('random', '1')
+  return requestJson(`/api/openrouter/models?${query.toString()}`, undefined, 'Failed to search models')
+}
+
+export function enableModel(id: string): Promise<EnabledModelsDetailedResponse> {
+  return requestJson(
+    '/api/models/enabled',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id }),
+    },
+    'Failed to enable model'
+  )
+}
+
+export function disableModel(id: string): Promise<EnabledModelsDetailedResponse> {
+  return requestJson(
+    `/api/models/enabled/${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+    'Failed to remove model'
+  )
+}
+
+export function setDefaultModel(id: string): Promise<EnabledModelsDetailedResponse> {
+  return requestJson(
+    '/api/models/default',
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id }),
+    },
+    'Failed to set default model'
+  )
 }

@@ -1,28 +1,25 @@
 # Build & Development
 
-This repo contains two npm packages: `client/` (Vite + React) and `server/` (Express API).
+This repository uses npm workspaces with three packages: `shared/`, `server/`, and `client/`.
 
 ## Install
 
-- `cd client && npm ci`
-- `cd server && npm ci`
+```bash
+npm install
+```
 
 ## Local Development
 
-Run both in separate terminals:
+Run server and client in separate terminals:
 
-- Server: `cd server && npm run dev` (defaults to `PORT=8787`)
-- Client: `cd client && npm run dev` (defaults to `5173`; dev proxy forwards `/api/*` to the server)
+- Server: `npm run dev:server` (defaults to `PORT=8787`)
+- Client: `npm run dev:client` (defaults to `5173`; Vite proxies `/api/*` to `http://localhost:8787`)
 
-## Production Build / Smoke Check
+## Production Build & Standard Node Hosting
 
-- `cd server && npm run build && npm start`
-- `cd client && npm run build && npm run preview`
+```bash
+npm run build
+npm start
+```
 
-To run the built UI from the server (single process):
-
-- `cd client && npm run build`
-- `cd server && npm run build && SERVE_CLIENT=1 npm start`
-
-Notes:
-- Use a recent Node.js (the server uses `fetch`; Node 18+ is a safe baseline).
+`npm start` launches the compiled Express server with `SERVE_CLIENT=1`, serving the static `client/dist` bundle alongside `/api/*` and `/health`.

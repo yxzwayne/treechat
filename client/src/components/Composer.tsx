@@ -1,6 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { SendHorizontal, Sparkles } from 'lucide-react'
+
+import { Button } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
+import { pickEnabledModel } from '@/lib/model-utils'
 import ModelSelectList from './ModelSelectList'
-import { pickEnabledModel } from '../lib/model-utils'
 
 export default function Composer({
   placeholder,
@@ -8,6 +12,7 @@ export default function Composer({
   defaultModel,
   initialModel,
   labels,
+  autoFocus = false,
   onSend,
   onSendAll,
 }: {
@@ -16,91 +21,87 @@ export default function Composer({
   defaultModel: string
   initialModel?: string
   labels?: Record<string, string>
+  autoFocus?: boolean
   onSend: (text: string, model: string) => void
   onSendAll?: (text: string, primaryModel: string) => void
 }) {
   const [text, setText] = useState('')
-  const [model, setModel] = useState<string>(pickEnabledModel(initialModel || defaultModel, models, defaultModel))
-  const [open, setOpen] = useState(false)
+  const [preferredModel, setPreferredModel] = useState<string>(initialModel || defaultModel)
   const taRef = useRef<HTMLTextAreaElement | null>(null)
+  const model = pickEnabledModel(preferredModel, models, defaultModel)
 
   useEffect(() => {
-    autoSize()
-  }, [text])
+    if (initialModel) {
+      setPreferredModel(initialModel)
+    }
+  }, [initialModel])
 
   useEffect(() => {
-    const next = pickEnabledModel(model, models, defaultModel)
-    if (next !== model) setModel(next)
-  }, [model, models, defaultModel])
-
-  function autoSize() {
     const ta = taRef.current
     if (!ta) return
     ta.style.height = '0px'
-    ta.style.height = Math.min(280, Math.max(80, ta.scrollHeight)) + 'px'
-  }
+    ta.style.height = `${Math.min(280, Math.max(84, ta.scrollHeight))}px`
+  }, [text])
 
   function handleSend() {
-    const t = text.trim()
-    if (!t) return
-    onSend(t, pickEnabledModel(model, models, defaultModel))
+    const trimmed = text.trim()
+    if (!trimmed) return
+    onSend(trimmed, model)
     setText('')
   }
 
   function handleSendAll() {
-    const t = text.trim()
-    if (!t) return
-    if (!onSendAll) return
-    onSendAll(t, pickEnabledModel(model, models, defaultModel))
+    const trimmed = text.trim()
+    if (!trimmed || !onSendAll) return
+    onSendAll(trimmed, model)
     setText('')
   }
 
+  const canSend = text.trim().length > 0 && (models.length > 0 || Boolean(model))
+
   return (
-    <div className="composer">
-      <textarea
+    <div className="mt-2 rounded-lg border border-border bg-card/60 p-3 transition-colors focus-within:border-primary/60">
+      <Textarea
         ref={taRef}
-        className="ta"
         rows={3}
-        placeholder={placeholder || 'Reply...'}
+        autoFocus={autoFocus}
+        placeholder={placeholder || 'Reply…'}
         value={text}
-        onChange={e => setText(e.target.value)}
-        onKeyDown={e => {
-          if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend() }
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault()
+            handleSend()
+          }
         }}
+        className="resize-none overflow-hidden border-0 bg-transparent px-1 py-1 text-[15px] shadow-none focus-visible:ring-0"
       />
-      <div className="row" style={{ alignItems: 'center' }}>
-        <div style={{ position: 'relative' }}>
-          <button
-            className="button pale"
-            onClick={() => setOpen(o => !o)}
-            aria-label="Select model"
-            title="Select model"
-          >
-            {labels?.[model] || model}
-          </button>
-          {open && (
-            <div
-              className="modal menu model-menu"
-              style={{ position: 'absolute', left: 0, bottom: 'calc(100% + 6px)' }}
-              onMouseLeave={() => setOpen(false)}
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5">
+        <ModelSelectList
+          models={models}
+          value={model}
+          labels={labels}
+          onSelect={(m) => setPreferredModel(m)}
+        />
+        <div className="flex items-center gap-2">
+          {onSendAll && models.length > 1 && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!canSend}
+              onClick={handleSendAll}
+              title={`Send to all enabled models (${models.length})`}
             >
-              <div className="menu-pane">
-                <ModelSelectList
-                  models={models}
-                  value={model}
-                  labels={labels}
-                  onSelect={(m) => { setModel(m); setOpen(false) }}
-                />
-              </div>
-            </div>
+              <Sparkles className="size-3.5 text-primary" />
+              Send all ({models.length})
+            </Button>
           )}
+          <Button type="button" size="sm" disabled={!canSend} onClick={handleSend}>
+            <SendHorizontal className="size-3.5" />
+            Send
+          </Button>
         </div>
-        {onSendAll && (
-          <button className="button pale" onClick={handleSendAll} title={`Send to all enabled models (${models.length})`}>
-            Send all ({models.length})
-          </button>
-        )}
-        <button className="button accent" onClick={handleSend}>Send</button>
       </div>
     </div>
   )

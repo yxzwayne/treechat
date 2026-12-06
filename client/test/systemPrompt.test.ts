@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { freshState } from '../src/state'
 
-class MemoryStorage {
+import { systemPromptForNewConversation } from '../src/systemPrompt'
+
+class MemoryStorage implements Storage {
   private data = new Map<string, string>()
+  get length() {
+    return this.data.size
+  }
+  key(index: number) {
+    return [...this.data.keys()][index] ?? null
+  }
   getItem(key: string) {
     return this.data.has(key) ? this.data.get(key)! : null
   }
@@ -17,14 +24,10 @@ class MemoryStorage {
   }
 }
 
-describe('system prompt persistence', () => {
+describe('system prompt defaults', () => {
   it('uses saved default system prompt even when empty', () => {
     const storage = new MemoryStorage()
     storage.setItem('treechat-default-system-prompt', '')
-    ;(globalThis as any).localStorage = storage
-
-    const st = freshState()
-    expect(st.nodes[st.rootId]?.content).toBe('')
+    expect(systemPromptForNewConversation(storage)).toBe('')
   })
 })
-

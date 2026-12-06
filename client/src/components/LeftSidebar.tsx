@@ -1,298 +1,319 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Check, Cog, PanelLeftClose, PenLine, SquarePen, Trash2, X } from 'lucide-react'
-import { ConversationListItem, listConversations, deleteConversation, getConversationSummary, updateConversationSummary } from '../lib/api'
+import { Check, Cog, Palette, PanelLeftClose, PenLine, SquarePen, Trash2, X } from 'lucide-react'
 
-export default function LeftSidebar({ onClose, onOpenSettings }: { onClose: () => void, onOpenSettings: () => void }) {
-  const [items, setItems] = useState<ConversationListItem[]>([])
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Separator } from '@/components/ui/separator'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { deleteConversation, patchConversation } from '@/lib/api'
+import { cn } from '@/lib/utils'
+import { useApp } from '@/store/app-context'
+
+export default function LeftSidebar({
+  onClose,
+  onOpenSettings,
+}: {
+  onClose: () => void
+  onOpenSettings: () => void
+}) {
+  const { conversations, refreshConversations, showToast, store } = useApp()
   const navigate = useNavigate()
   const { id } = useParams()
+
   const [confirmId, setConfirmId] = useState<string | null>(null)
-  const [confirmPreview, setConfirmPreview] = useState<string>('')
+  const [confirmPreview, setConfirmPreview] = useState('')
   const [deleting, setDeleting] = useState(false)
-  const [toast, setToast] = useState<string | null>(null)
+
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [editingValue, setEditingValue] = useState<string>('')
+  const [editingValue, setEditingValue] = useState('')
   const [saving, setSaving] = useState(false)
   const [limitNotice, setLimitNotice] = useState(false)
   const noticeTimer = useRef<number | null>(null)
-  const editRef = useRef<HTMLTextAreaElement | null>(null)
 
-  const cancelConfirm = () => {
-    setConfirmId(null)
-  }
+  useEffect(() => {
+    return () => {
+      if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current)
+    }
+  }, [])
 
-  const confirmDelete = async () => {
-    if (!confirmId) return
-    if (deleting) return
-    const toDelete = confirmId as string
+  const showLimitNotice = useCallback(() => {
+    setLimitNotice(true)
+    if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current)
+    noticeTimer.current = window.setTimeout(() => setLimitNotice(false), 2000)
+  }, [])
+
+  const confirmDelete = useCallback(async () => {
+    if (!confirmId || deleting) return
+    const targetId = confirmId
     setDeleting(true)
     try {
-      await deleteConversation(toDelete)
-      // Refresh list from server to ensure DB state is reflected
-      const list = await listConversations()
-      setItems(list)
-      if (id === toDelete) navigate('/')
+      await deleteConversation(targetId)
+      await refreshConversations()
+      if (id === targetId) {
+        store.resetToDraft()
+        navigate('/')
+      }
       setConfirmId(null)
-    } catch (e: any) {
-      setToast(`Delete failed: ${e?.message || 'server error'}`)
+    } catch (err) {
+      showToast(`Delete failed: ${err instanceof Error ? err.message : 'server error'}`)
     } finally {
       setDeleting(false)
     }
-  }
+  }, [confirmId, deleting, id, navigate, refreshConversations, showToast, store])
 
   const commitEdit = async (conversationId: string) => {
     if (saving) return
-    const length = [...editingValue].length
-    if (length > 100) {
-      setToast('Summary must be 100 chars or less')
+    if ([...editingValue].length > 100) {
+      showToast('Summary must be 100 characters or fewer')
       return
     }
     setSaving(true)
     try {
-      await updateConversationSummary(conversationId, editingValue.trim() === '' ? null : editingValue)
-      setItems(prev => prev.map(p => p.id === conversationId ? { ...p, preview: (editingValue.trim() === '' ? 'Untitled' : editingValue) } : p))
+      const normalized = editingValue.trim() === '' ? null : editingValue
+      await patchConversation(conversationId, { summary: normalized })
+      if (id === conversationId) {
+        store.updateSummaryLocally(normalized)
+      }
+      await refreshConversations()
       setEditingId(null)
       setEditingValue('')
       setLimitNotice(false)
-    } catch (err: any) {
-      setToast(err?.message || 'Failed to save summary')
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to save summary')
     } finally {
       setSaving(false)
     }
   }
 
-  const showLimitNotice = () => {
-    setLimitNotice(true)
-    if (noticeTimer.current) window.clearTimeout(noticeTimer.current)
-    noticeTimer.current = window.setTimeout(() => setLimitNotice(false), 2000)
-  }
-
-  useEffect(() => {
-    let alive = true
-    ;(async () => {
-      try {
-        const list = await listConversations()
-        if (alive) setItems(list)
-      } catch {
-        // ignore
-      }
-    })()
-    return () => { alive = false }
-  }, [id])
-
-  useEffect(() => {
-    if (!confirmId) return
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (!confirmId) return
-      if (e.metaKey || e.ctrlKey || e.altKey) return
-      if (e.key === 'Enter') {
-        e.preventDefault()
-        e.stopPropagation()
-        void confirmDelete()
-      } else if (e.key === 'Backspace' || e.key === 'Delete') {
-        e.preventDefault()
-        e.stopPropagation()
-        cancelConfirm()
-      }
-    }
-    window.addEventListener('keydown', onKeyDown, { capture: true })
-    return () => { window.removeEventListener('keydown', onKeyDown, { capture: true }) }
-  }, [confirmId, deleting, id, navigate])
-
   return (
-    <div className="left-sidebar">
-      <div style={{ marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div className="title">Treechat</div>
-        <button
-          className="icon-button"
-          onClick={onClose}
-          aria-label="Close left sidebar"
-          title="Close left sidebar"
-        >
-          <PanelLeftClose size={16} />
-        </button>
-      </div>
-      <div
-        className="chat-row sidebar-new-chat-btn"
-        onClick={() => navigate('/')}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => { if (e.key === 'Enter') navigate('/') }}
-        title="Create new chat"
-      >
-        <SquarePen size={16} />
-        <span>Create new chat</span>
-      </div>
-      <div className="chat-row history-header">History</div>
-      <div className="history-list">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
-          {items.map(it => (
-            <div
-              key={it.id}
-              className={`chat-row ${id === it.id ? 'active' : ''}`}
-              onClick={() => navigate(`/c/${it.id}`)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/c/${it.id}`) }}
-              title={it.preview || 'Untitled'}
+    <aside className="fixed inset-y-0 left-0 z-30 flex w-[var(--sidebar-w)] flex-col border-r border-sidebar-border bg-sidebar p-3 text-sm text-sidebar-foreground">
+      <div className="mb-3 flex items-center justify-between px-1">
+        <span className="text-base font-semibold tracking-tight">Treechat</span>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={onClose}
+              aria-label="Close sidebar"
             >
-              <div className="chat-item" style={{ display: 'flex', alignItems: 'center', gap: '0px', flex: 1 }}>
-                {editingId === it.id ? (
-                  <>
-                    <textarea
+              <PanelLeftClose className="size-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Close sidebar</TooltipContent>
+        </Tooltip>
+      </div>
+
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="mb-3 w-full justify-start gap-2 bg-background"
+        onClick={() => {
+          store.resetToDraft()
+          navigate('/')
+        }}
+      >
+        <SquarePen className="size-4 text-primary" />
+        New chat
+      </Button>
+
+      <div className="mb-1.5 px-2 text-xs font-medium text-muted-foreground">History</div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
+        <div className="flex flex-col gap-0.5">
+          {conversations.map((it) => {
+            const isActive = id === it.id
+            const isEditing = editingId === it.id
+            return (
+              <div
+                key={it.id}
+                onClick={() => {
+                  if (!isEditing) navigate(`/c/${it.id}`)
+                }}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !isEditing) navigate(`/c/${it.id}`)
+                }}
+                title={it.preview || 'Untitled'}
+                className={cn(
+                  'tc-sidebar-row group relative flex items-center justify-between gap-1 rounded-md px-2 py-1.5 text-sm cursor-pointer',
+                  isActive
+                    ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground'
+                    : 'text-sidebar-foreground/85 hover:text-sidebar-accent-foreground'
+                )}
+              >
+                {isEditing ? (
+                  <div
+                    className="flex flex-1 items-center gap-1"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <Input
                       autoFocus
-                      ref={editRef}
-                      rows={1}
-                      wrap="off"
                       maxLength={100}
                       value={editingValue}
-                    onChange={(e) => {
-                      const prevLen = editingValue.length
-                      const next = e.target.value.replace(/\r?\n/g, ' ')
-                      if (prevLen < 100 && next.length === 100) {
-                          showLimitNotice()
-                        }
+                      onChange={(e) => {
+                        const prevLen = editingValue.length
+                        const next = e.target.value.replace(/\r?\n/g, ' ')
+                        if (prevLen < 100 && next.length === 100) showLimitNotice()
                         setEditingValue(next)
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-                        e.preventDefault()
-                        e.stopPropagation()
-                        commitEdit(it.id)
-                      }
-                    }}
-                    onPaste={(e) => {
-                      const ta = e.currentTarget
-                      const raw = e.clipboardData.getData('text')
-                        const insert = raw.replace(/\r?\n/g, ' ')
-                        const selStart = ta.selectionStart ?? 0
-                        const selEnd = ta.selectionEnd ?? 0
-                        const value = ta.value
-                        const selectionLen = Math.max(0, selEnd - selStart)
-                        const remaining = 100 - (value.length - selectionLen)
-                        if (insert.length > remaining) {
-                          e.preventDefault()
-                          showLimitNotice()
-                          return
-                        }
-                        // Manually insert to preserve single-line and avoid surprises
-                        e.preventDefault()
-                        const next = value.slice(0, selStart) + insert + value.slice(selEnd)
-                        setEditingValue(next)
-                        // Restore caret after render
-                        requestAnimationFrame(() => {
-                          if (editRef.current) {
-                            const pos = selStart + insert.length
-                            editRef.current.selectionStart = pos
-                            editRef.current.selectionEnd = pos
-                          }
-                        })
                       }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') {
+                          e.preventDefault()
+                          e.stopPropagation()
+                          setEditingId(null)
+                          setEditingValue('')
+                        } else if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                          e.preventDefault()
+                          e.stopPropagation()
+                          void commitEdit(it.id)
+                        }
+                      }}
+                      placeholder="Untitled"
+                      className="h-7 px-2 text-xs"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="Save summary"
+                      onClick={() => void commitEdit(it.id)}
+                    >
+                      <Check className="size-3.5 text-primary" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="Cancel editing"
+                      onClick={() => {
+                        setEditingId(null)
+                        setEditingValue('')
+                      }}
+                    >
+                      <X className="size-3.5" />
+                    </Button>
+                    {limitNotice && (
+                      <div
+                        role="status"
+                        className="absolute left-2 top-full z-40 mt-1 rounded-md border border-border bg-popover px-2 py-1 text-xs text-popover-foreground shadow-md"
+                      >
+                        Limit to chat summary is 100 characters.
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    <span className="min-w-0 flex-1 truncate">{it.preview || 'Untitled'}</span>
+                    <div
+                      className="flex items-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100"
                       onClick={(e) => e.stopPropagation()}
-                    className='edit-summary'
-                    placeholder="Untitled"
-                  />
-                  {limitNotice && (
-                    <div className="field-popover" role="status">Limit to chat summary is 100 characters.</div>
-                  )}
-                  <button
-                    className="icon-button chat-save"
-                    title="Save"
-                    aria-label="Save summary"
-                    onClick={async (e) => {
-                      e.stopPropagation()
-                      await commitEdit(it.id)
-                    }}
-                  >
-                    <Check size={16} />
-                  </button>
-                  <button
-                    className="icon-button chat-cancel"
-                    title="Cancel"
-                    aria-label="Cancel editing"
-                    onClick={(e) => { e.stopPropagation(); setEditingId(null); setEditingValue('') }}
-                  >
-                    <X size={16} />
-                  </button>
-                </>
-              ) : (
-                <>
-                    <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {it.preview || 'Untitled'}
-                    </span>
+                    >
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="Edit summary"
+                        className="size-6 text-muted-foreground hover:text-foreground"
+                        onClick={() => {
+                          setEditingId(it.id)
+                          setEditingValue(it.summary ?? '')
+                        }}
+                      >
+                        <PenLine className="size-3.5" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="Delete conversation"
+                        className="size-6 text-muted-foreground hover:text-destructive"
+                        onClick={() => {
+                          setConfirmId(it.id)
+                          setConfirmPreview(it.preview || 'Untitled')
+                        }}
+                      >
+                        <Trash2 className="size-3.5" />
+                      </Button>
+                    </div>
                   </>
                 )}
               </div>
-              {editingId !== it.id && (
-                <div className="chat-actions">
-                  <button
-                    className="icon-button chat-edit"
-                    aria-label="Edit summary"
-                    title="Edit summary"
-                    onClick={async (e) => {
-                      e.stopPropagation()
-                      try {
-                        const s = await getConversationSummary(it.id)
-                        setEditingId(it.id)
-                        setEditingValue(s.summary ?? '')
-                      } catch (err: any) {
-                        setToast(err?.message || 'Failed to load summary')
-                      }
-                    }}
-                  >
-                    <PenLine size={16} />
-                  </button>
-                  <button
-                    className="icon-button chat-delete"
-                    aria-label="Delete conversation"
-                    title="Delete conversation"
-                    onClick={(e) => { e.stopPropagation(); setConfirmId(it.id); setConfirmPreview(it.preview || 'Untitled') }}
-                  >
-                    <Trash2 size={16} />
-                  </button>
-                </div>
-              )}
-            </div>
-          ))}
-          {items.length === 0 && (
-            <div className="mono" style={{ color: 'var(--muted-2)' }}>(no conversations)</div>
+            )
+          })}
+
+          {conversations.length === 0 && (
+            <div className="px-2 py-4 text-xs text-muted-foreground">No conversations yet.</div>
           )}
         </div>
       </div>
-      <div className="sidebar-bottom-strip">
-        <button
-          className="icon-button"
-          onClick={onOpenSettings}
-          aria-label="Open settings"
-          title="Open settings"
-        >
-          <Cog size={16} />
-        </button>
+
+      <Separator className="my-2.5" />
+
+      <div className="flex items-center justify-between gap-1">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="gap-1.5 text-xs text-muted-foreground"
+              onClick={() => navigate('/design-system')}
+            >
+              <Palette className="size-3.5" />
+              Design system
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Open shadcn component gallery</TooltipContent>
+        </Tooltip>
+
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={onOpenSettings}
+              aria-label="Open settings"
+            >
+              <Cog className="size-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Settings</TooltipContent>
+        </Tooltip>
       </div>
-      {confirmId && (
-        <div className="modal-overlay" onClick={cancelConfirm}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
-            <div className="modal-body">
-              Delete the entire conversation?
-              <div style={{ color: 'var(--muted)', marginTop: 4 }}>
-                {confirmPreview}
-              </div>
-            </div>
-            <div className="modal-actions">
-              <button className="button" onClick={cancelConfirm}>Cancel</button>
-              <button
-                className="button danger"
-                disabled={deleting}
-                onClick={confirmDelete}
-              >
-                {deleting ? 'Deleting…' : 'Delete'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      {toast && <div className="toast" onClick={() => setToast(null)}>{toast}</div>}
-    </div>
+
+      <AlertDialog open={Boolean(confirmId)} onOpenChange={(open) => !open && !deleting && setConfirmId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete conversation?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes <span className="font-medium text-foreground">{confirmPreview}</span>{' '}
+              and its session file from disk.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction disabled={deleting} onClick={() => void confirmDelete()}>
+              {deleting ? 'Deleting…' : 'Delete'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </aside>
   )
 }

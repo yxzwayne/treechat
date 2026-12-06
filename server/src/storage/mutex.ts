@@ -21,7 +21,7 @@ export class Mutex {
     })
   }
 
-  private unlock() {
+  private unlock(): void {
     const next = this.waiters.shift()
     if (next) {
       next()
@@ -31,16 +31,36 @@ export class Mutex {
   }
 }
 
-export class MutexMap<Key> {
-  private map = new Map<Key, Mutex>()
-
-  runExclusive<T>(key: Key, fn: () => Promise<T>): Promise<T> {
-    let m = this.map.get(key)
-    if (!m) {
-      m = new Mutex()
-      this.map.set(key, m)
-    }
-    return m.runExclusive(fn)
-  }
+type KeyedEntry = {
+  mutex: Mutex
+  refs: number
 }
 
+/**
+ * Per-key mutex map that removes entries as soon as no callers are waiting,
+ * preventing unbounded memory growth over the server's lifetime.
+ */
+export class MutexMap<Key> {
+  private readonly map = new Map<Key, KeyedEntry>()
+
+  async runExclusive<T>(key: Key, fn: () => Promise<T>): Promise<T> {
+    let entry = this.map.get(key)
+    if (!entry) {
+      entry = { mutex: new Mutex(), refs: 0 }
+      this.map.set(key, entry)
+    }
+    entry.refs++
+    try {
+      return await entry.mutex.runExclusive(fn)
+    } finally {
+      entry.refs--
+      if (entry.refs === 0 && this.map.get(key) === entry) {
+        this.map.delete(key)
+      }
+    }
+  }
+
+  get size(): number {
+    return this.map.size
+  }
+}

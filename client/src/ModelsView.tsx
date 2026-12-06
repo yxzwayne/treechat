@@ -1,14 +1,35 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import type { CatalogModel, EnabledModelsDetailedResponse } from '@treechat/shared'
+import { ArrowLeft, Monitor, Moon, Sun } from 'lucide-react'
+
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
 import {
-  CatalogModel,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import {
   disableModel,
   enableModel,
   fetchEnabledModelsDetailed,
   searchCatalogModels,
   setDefaultModel,
-} from './lib/models'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './components/ui/table'
+} from '@/lib/api'
+import { useApp } from '@/store/app-context'
 
 function formatCreated(created: number): string {
   if (!created) return '-'
@@ -20,8 +41,12 @@ function formatContextLength(value: number): string {
   return new Intl.NumberFormat().format(value)
 }
 
+const ALL_PROVIDERS_VALUE = '__all__'
+
 export default function ModelsView() {
   const navigate = useNavigate()
+  const { applyEnabledModelsDetailed, showToast, theme, cycleTheme } = useApp()
+
   const [query, setQuery] = useState('')
   const [provider, setProvider] = useState('')
   const [providers, setProviders] = useState<string[]>([])
@@ -34,17 +59,17 @@ export default function ModelsView() {
   const [defaultId, setDefaultId] = useState('')
   const [enabledLoading, setEnabledLoading] = useState(true)
   const [mutatingModelId, setMutatingModelId] = useState<string | null>(null)
-  const [toast, setToast] = useState<string | null>(null)
   const staleNoticeShown = useRef(false)
 
   const enabledSet = useMemo(() => new Set(enabledRows.map((row) => row.id)), [enabledRows])
 
-  function applyEnabledPayload(payload: { models: CatalogModel[]; default: string; stale?: boolean }) {
+  function applyEnabledPayload(payload: EnabledModelsDetailedResponse) {
     setEnabledRows(payload.models || [])
     setDefaultId(payload.default || '')
+    applyEnabledModelsDetailed(payload)
     if (payload.stale && !staleNoticeShown.current) {
       staleNoticeShown.current = true
-      setToast('OpenRouter is unavailable. Showing cached model data.')
+      showToast('OpenRouter is unavailable. Showing cached model data.')
     }
   }
 
@@ -56,9 +81,9 @@ export default function ModelsView() {
         const payload = await fetchEnabledModelsDetailed()
         if (!active) return
         applyEnabledPayload(payload)
-      } catch (error: any) {
+      } catch (err) {
         if (!active) return
-        setToast(error?.message || 'Failed to load enabled models')
+        showToast(err instanceof Error ? err.message : 'Failed to load enabled models')
       } finally {
         if (active) setEnabledLoading(false)
       }
@@ -77,9 +102,9 @@ export default function ModelsView() {
         const payload = await searchCatalogModels({
           q: query.trim(),
           provider,
-          limit: 10,
+          limit: 15,
           offset: 0,
-          random: true,
+          random: !query.trim() && !provider,
         })
         if (!active) return
         setSearchRows(payload.models || [])
@@ -87,14 +112,15 @@ export default function ModelsView() {
         setProviders(payload.providers || [])
         if (payload.stale && !staleNoticeShown.current) {
           staleNoticeShown.current = true
-          setToast('OpenRouter is unavailable. Showing cached model data.')
+          showToast('OpenRouter is unavailable. Showing cached model data.')
         }
-      } catch (error: any) {
+      } catch (err) {
         if (!active) return
+        const msg = err instanceof Error ? err.message : 'Failed to search models'
         setSearchRows([])
         setSearchTotal(0)
-        setSearchError(error?.message || 'Failed to search models')
-        setToast(error?.message || 'Failed to search models')
+        setSearchError(msg)
+        showToast(msg)
       } finally {
         if (active) setSearchLoading(false)
       }
@@ -104,192 +130,220 @@ export default function ModelsView() {
       active = false
       window.clearTimeout(handle)
     }
-  }, [query, provider])
+  }, [query, provider, showToast])
 
-  async function handleEnable(id: string) {
+  async function runMutation(
+    id: string,
+    fn: () => Promise<EnabledModelsDetailedResponse>,
+    fallbackError: string
+  ) {
     if (mutatingModelId) return
     setMutatingModelId(id)
     try {
-      const payload = await enableModel(id)
-      applyEnabledPayload(payload)
-    } catch (error: any) {
-      setToast(error?.message || 'Failed to enable model')
-    } finally {
-      setMutatingModelId(null)
-    }
-  }
-
-  async function handleDisable(id: string) {
-    if (mutatingModelId) return
-    setMutatingModelId(id)
-    try {
-      const payload = await disableModel(id)
-      applyEnabledPayload(payload)
-    } catch (error: any) {
-      setToast(error?.message || 'Failed to disable model')
-    } finally {
-      setMutatingModelId(null)
-    }
-  }
-
-  async function handleSetDefault(id: string) {
-    if (mutatingModelId) return
-    setMutatingModelId(id)
-    try {
-      const payload = await setDefaultModel(id)
-      applyEnabledPayload(payload)
-    } catch (error: any) {
-      setToast(error?.message || 'Failed to set default model')
+      applyEnabledPayload(await fn())
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : fallbackError)
     } finally {
       setMutatingModelId(null)
     }
   }
 
   return (
-    <div className="models-page">
-      <div className="models-header">
-        <div className="title">Treechat</div>
-        <button className="button" onClick={() => navigate('/')}>Back to chat</button>
-      </div>
-
-      <div className="models-main">
-        <section className="models-section">
-          <h1 className="models-section-title">Add model</h1>
-          <div className="models-section-subtitle">Search model by name/slug</div>
-          <div className="models-search-controls">
-            <input
-              className="text-input"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search model by name or slug"
-              aria-label="Search model by name or slug"
-            />
-            <select
-              className="select-input"
-              value={provider}
-              onChange={(e) => setProvider(e.target.value)}
-              aria-label="Filter models by provider"
-            >
-              <option value="">All providers</option>
-              {providers.map((entry) => (
-                <option key={entry} value={entry}>
-                  {entry}
-                </option>
-              ))}
-            </select>
+    <div className="min-h-full bg-background text-foreground">
+      <header className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3">
+          <div className="flex items-center gap-3">
+            <Button type="button" variant="ghost" size="sm" onClick={() => navigate('/')}>
+              <ArrowLeft className="size-4" />
+              Back to chat
+            </Button>
+            <span className="text-base font-semibold tracking-tight">Models</span>
           </div>
-          <div className="models-search-meta">
-            {searchLoading ? 'Loading models...' : `Showing ${searchRows.length} of ${searchTotal} models`}
-          </div>
-          {searchError && <div className="models-error">{searchError}</div>}
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>id</TableHead>
-                <TableHead>name</TableHead>
-                <TableHead>provider</TableHead>
-                <TableHead>context_length</TableHead>
-                <TableHead className="tc-align-right">action</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {searchRows.map((row) => {
-                const alreadyEnabled = enabledSet.has(row.id)
-                return (
-                  <TableRow key={row.id}>
-                    <TableCell className="tc-mono-cell">{row.id}</TableCell>
-                    <TableCell>{row.name}</TableCell>
-                    <TableCell>{row.provider}</TableCell>
-                    <TableCell>{formatContextLength(row.context_length)}</TableCell>
-                    <TableCell className="tc-align-right">
-                      <button
-                        className="button pale"
-                        onClick={() => handleEnable(row.id)}
-                        disabled={alreadyEnabled || mutatingModelId === row.id}
-                      >
-                        {alreadyEnabled ? 'Enabled' : 'Enable'}
-                      </button>
-                    </TableCell>
-                  </TableRow>
-                )
-              })}
-              {searchRows.length === 0 && !searchLoading && (
-                <TableRow>
-                  <TableCell className="tc-empty-cell" colSpan={5}>
-                    No matching models.
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </section>
+          <Button type="button" variant="ghost" size="icon" onClick={cycleTheme} aria-label="Toggle theme">
+            {theme === 'dark' ? (
+              <Sun className="size-4" />
+            ) : theme === 'light' ? (
+              <Monitor className="size-4" />
+            ) : (
+              <Moon className="size-4" />
+            )}
+          </Button>
+        </div>
+      </header>
 
-        <div className="models-gap" />
+      <main className="mx-auto max-w-6xl space-y-6 p-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>Add model</CardTitle>
+            <CardDescription>Search the cached OpenRouter catalog by name, ID, or provider.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_220px]">
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search model by name or slug…"
+                aria-label="Search model by name or slug"
+              />
+              <Select
+                value={provider || ALL_PROVIDERS_VALUE}
+                onValueChange={(val) => setProvider(val === ALL_PROVIDERS_VALUE ? '' : val)}
+              >
+                <SelectTrigger aria-label="Filter models by provider">
+                  <SelectValue placeholder="All providers" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_PROVIDERS_VALUE}>All providers</SelectItem>
+                  {providers.map((entry) => (
+                    <SelectItem key={entry} value={entry}>
+                      {entry}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
-        <section className="models-section">
-          <h1 className="models-section-title">Enabled models</h1>
-          {enabledLoading ? (
-            <div className="models-loading">Loading enabled models...</div>
-          ) : (
+            <div className="text-xs text-muted-foreground">
+              {searchLoading
+                ? 'Loading models…'
+                : `Showing ${searchRows.length} of ${searchTotal} models`}
+            </div>
+            {searchError && <div className="text-xs text-destructive">{searchError}</div>}
+
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>id</TableHead>
-                  <TableHead>canonical_slug</TableHead>
-                  <TableHead>name</TableHead>
-                  <TableHead>created</TableHead>
-                  <TableHead>description</TableHead>
-                  <TableHead>context_length</TableHead>
-                  <TableHead>default</TableHead>
-                  <TableHead className="tc-align-right">action</TableHead>
+                  <TableHead>ID</TableHead>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Provider</TableHead>
+                  <TableHead>Context</TableHead>
+                  <TableHead className="text-right">Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {enabledRows.map((row) => (
-                  <TableRow key={row.id}>
-                    <TableCell className="tc-mono-cell">{row.id}</TableCell>
-                    <TableCell className="tc-mono-cell">{row.canonical_slug}</TableCell>
-                    <TableCell>{row.name}</TableCell>
-                    <TableCell>{formatCreated(row.created)}</TableCell>
-                    <TableCell className="models-description-cell" title={row.description || ''}>
-                      {row.description || '-'}
-                    </TableCell>
-                    <TableCell>{formatContextLength(row.context_length)}</TableCell>
-                    <TableCell>
-                      <input
-                        type="radio"
-                        name="default-model"
-                        checked={defaultId === row.id}
-                        onChange={() => handleSetDefault(row.id)}
-                        disabled={mutatingModelId === row.id}
-                        aria-label={`Set ${row.id} as default model`}
-                      />
-                    </TableCell>
-                    <TableCell className="tc-align-right">
-                      <button
-                        className="button danger"
-                        onClick={() => handleDisable(row.id)}
-                        disabled={enabledRows.length <= 1 || mutatingModelId === row.id}
-                      >
-                        Remove
-                      </button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {enabledRows.length === 0 && (
+                {searchRows.map((row) => {
+                  const alreadyEnabled = enabledSet.has(row.id)
+                  return (
+                    <TableRow key={row.id}>
+                      <TableCell className="font-mono text-xs">{row.id}</TableCell>
+                      <TableCell className="font-medium">{row.name}</TableCell>
+                      <TableCell>
+                        <Badge variant="muted">{row.provider}</Badge>
+                      </TableCell>
+                      <TableCell className="tabular-nums text-muted-foreground">
+                        {formatContextLength(row.context_length)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          type="button"
+                          variant={alreadyEnabled ? 'secondary' : 'default'}
+                          size="sm"
+                          onClick={() =>
+                            void runMutation(row.id, () => enableModel(row.id), 'Failed to enable model')
+                          }
+                          disabled={alreadyEnabled || mutatingModelId === row.id}
+                        >
+                          {alreadyEnabled ? 'Enabled' : 'Enable'}
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+                {searchRows.length === 0 && !searchLoading && (
                   <TableRow>
-                    <TableCell className="tc-empty-cell" colSpan={8}>
-                      No enabled models.
+                    <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
+                      No matching models.
                     </TableCell>
                   </TableRow>
                 )}
               </TableBody>
             </Table>
-          )}
-        </section>
-      </div>
+          </CardContent>
+        </Card>
 
-      {toast && <div className="toast" onClick={() => setToast(null)}>{toast}</div>}
+        <Card>
+          <CardHeader>
+            <CardTitle>Enabled models</CardTitle>
+            <CardDescription>
+              Enabled models appear in the composer selector and run in parallel when using Send all.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {enabledLoading ? (
+              <div className="text-sm text-muted-foreground">Loading enabled models…</div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>ID</TableHead>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Created</TableHead>
+                    <TableHead>Description</TableHead>
+                    <TableHead>Context</TableHead>
+                    <TableHead>Default</TableHead>
+                    <TableHead className="text-right">Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {enabledRows.map((row) => (
+                    <TableRow key={row.id}>
+                      <TableCell className="font-mono text-xs">{row.id}</TableCell>
+                      <TableCell className="font-medium">{row.name}</TableCell>
+                      <TableCell className="text-muted-foreground">{formatCreated(row.created)}</TableCell>
+                      <TableCell
+                        className="max-w-[320px] truncate text-muted-foreground"
+                        title={row.description || ''}
+                      >
+                        {row.description || '-'}
+                      </TableCell>
+                      <TableCell className="tabular-nums text-muted-foreground">
+                        {formatContextLength(row.context_length)}
+                      </TableCell>
+                      <TableCell>
+                        <input
+                          type="radio"
+                          name="default-model"
+                          checked={defaultId === row.id}
+                          onChange={() =>
+                            void runMutation(
+                              row.id,
+                              () => setDefaultModel(row.id),
+                              'Failed to set default model'
+                            )
+                          }
+                          disabled={mutatingModelId === row.id}
+                          aria-label={`Set ${row.id} as default model`}
+                          className="size-4 accent-[var(--primary)] cursor-pointer"
+                        />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="sm"
+                          onClick={() =>
+                            void runMutation(row.id, () => disableModel(row.id), 'Failed to remove model')
+                          }
+                          disabled={enabledRows.length <= 1 || mutatingModelId === row.id}
+                        >
+                          Remove
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  {enabledRows.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
+                        No enabled models.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      </main>
     </div>
   )
 }
