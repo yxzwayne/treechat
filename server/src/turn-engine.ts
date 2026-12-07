@@ -39,21 +39,24 @@ export class TurnEngine {
   private readonly sessionStore: SessionStore
   private readonly modelRegistry: ModelRegistry
   private readonly chatProvider: ChatProvider
+  private readonly beforeTurn?: (models: string[]) => void
   private readonly activeStreams = new Map<string, { conversationId: string; controller: AbortController }>()
 
   constructor(deps: {
     sessionStore: SessionStore
     modelRegistry: ModelRegistry
     chatProvider: ChatProvider
+    beforeTurn?: (models: string[]) => void
   }) {
     this.sessionStore = deps.sessionStore
     this.modelRegistry = deps.modelRegistry
     this.chatProvider = deps.chatProvider
+    this.beforeTurn = deps.beforeTurn
   }
 
-  abortStream(nodeId: string): boolean {
+  abortStream(nodeId: string, conversationId?: string): boolean {
     const active = this.activeStreams.get(nodeId)
-    if (!active) return false
+    if (!active || (conversationId !== undefined && active.conversationId !== conversationId)) return false
     active.controller.abort()
     return true
   }
@@ -87,6 +90,7 @@ export class TurnEngine {
     const conversationId = assertUuid(conversationIdRaw, 'conversationId')
     const req = validateTurnRequest(body)
     const models = await this.modelRegistry.resolveModelsStrict(req.models)
+    this.beforeTurn?.(models)
 
     if (req.mode === 'send') {
       const { userNode, tree } = await this.sessionStore.prepareTurnUserNode(conversationId, {

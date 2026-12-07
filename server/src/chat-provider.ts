@@ -1,6 +1,7 @@
 import type { ChatMessage } from '@treechat/shared'
 import OpenAI from 'openai'
 
+import { createChatRetry } from './chat-retry.js'
 import type { ServerConfig } from './config.js'
 
 export interface ChatProvider {
@@ -44,32 +45,45 @@ export function formatUpstreamError(err: unknown): string {
   return lines.join('\n')
 }
 
-export function createOpenAIChatProvider(config: ServerConfig): ChatProvider {
+export function createOpenAIChatProvider(config: ServerConfig, options?: {
+  beforeAttempt?: (model: string, messages: readonly ChatMessage[]) => void
+  maxTokens?: number
+  timeoutMs?: number
+  freeOnly?: boolean
+}): ChatProvider {
   const client = new OpenAI({
     apiKey: config.apiKey,
     baseURL: config.baseUrl,
+    maxRetries: 0,
     defaultHeaders: {
       'HTTP-Referer': config.siteUrl,
       'X-Title': config.appName,
     },
   })
+  const retry = createChatRetry()
 
   return {
     async *streamCompletion({ model, messages, signal }) {
-      const completion = await client.chat.completions.create(
-        {
-          model,
-          messages,
-          stream: true,
+      const requestSignal = options?.timeoutMs
+        ? AbortSignal.any([signal, AbortSignal.timeout(options.timeoutMs)])
+        : signal
+      const completion = await retry(
+        () => {
+          options?.beforeAttempt?.(model, messages)
+          return client.chat.completions.create({
+            model, messages, stream: true, max_tokens: options?.maxTokens,
+            ...(options?.freeOnly && { provider: { max_price: { prompt: 0, completion: 0, request: 0 } } }),
+          }, { signal: requestSignal })
         },
-        { signal }
+        requestSignal
       )
 
       for await (const part of completion) {
-        if (signal.aborted) break
+        if (requestSignal.aborted) break
         const delta = part.choices?.[0]?.delta?.content
         if (delta) yield delta
       }
+      if (requestSignal.aborted && !signal.aborted) requestSignal.throwIfAborted()
     },
   }
 }

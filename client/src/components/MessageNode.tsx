@@ -62,17 +62,20 @@ export type NodeCallbacks = {
   onDelete: (nodeId: string) => void
 }
 
-type Props = {
-  nodeId: string
+export type MessageControls = {
   nodes: Record<string, NodeMeta>
   selectedLeafId: string
-  subtreeCols: Map<string, number>
   store: ConversationStore
   models: string[]
   defaultModel: string
   lastModel: string
   labels: Record<string, string>
   callbacks: NodeCallbacks
+}
+
+type Props = MessageControls & {
+  nodeId: string
+  selectOnClick?: boolean
   siblingIndex?: number
   siblingCount?: number
 }
@@ -81,13 +84,13 @@ const MessageNode = React.memo(function MessageNode({
   nodeId,
   nodes,
   selectedLeafId,
-  subtreeCols,
   store,
   models,
   defaultModel,
   lastModel,
   labels,
   callbacks,
+  selectOnClick = false,
   siblingIndex = 0,
   siblingCount = 1,
 }: Props) {
@@ -128,7 +131,7 @@ const MessageNode = React.memo(function MessageNode({
 
   if (!node) return null
 
-  const isActive = selectedLeafId === node.id
+  const isActive = selectOnClick && selectedLeafId === node.id
   const isStreaming = node.status === 'streaming'
   const isLeaf = node.children.length === 0
   const showComposer = node.role === 'assistant' && !isStreaming && (isLeaf || branchComposerOpen)
@@ -156,7 +159,7 @@ const MessageNode = React.memo(function MessageNode({
       <div
         data-node-id={node.id}
         data-node-role={node.role}
-        onClick={() => callbacks.onSelect(node.id)}
+        onClick={selectOnClick ? () => callbacks.onSelect(node.id) : undefined}
         className={cn(
           'w-full rounded-xl px-5 py-4 transition-colors',
           node.role === 'user'
@@ -235,7 +238,7 @@ const MessageNode = React.memo(function MessageNode({
         )}
 
         <div
-          className="mt-4 flex items-center justify-between gap-2 text-xs text-muted-foreground"
+          className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex min-w-0 items-center gap-2">
@@ -459,37 +462,6 @@ const MessageNode = React.memo(function MessageNode({
             callbacks.onSendAllFrom(node.id, text, primaryModel)
           }}
         />
-      )}
-
-      {node.children.length > 0 && (
-        <div className="mt-3 flex items-start gap-[var(--col-gap)]">
-          {node.children.map((childId, idx) => {
-            const cols = subtreeCols.get(childId) ?? 1
-            const extra = Math.max(0, cols - 1)
-            return (
-              <div
-                className="tree-column flex flex-col gap-2"
-                key={childId}
-                style={{ ['--extra-cols' as string]: extra }}
-              >
-                <MessageNode
-                  nodeId={childId}
-                  nodes={nodes}
-                  selectedLeafId={selectedLeafId}
-                  subtreeCols={subtreeCols}
-                  store={store}
-                  models={models}
-                  defaultModel={defaultModel}
-                  lastModel={lastModel}
-                  labels={labels}
-                  callbacks={callbacks}
-                  siblingIndex={idx}
-                  siblingCount={node.children.length}
-                />
-              </div>
-            )
-          })}
-        </div>
       )}
 
       <AlertDialog open={confirmDeleteOpen} onOpenChange={setConfirmDeleteOpen}>

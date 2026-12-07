@@ -428,6 +428,96 @@
   margin-right: calc(var(--extra-cols, 0) * (var(--col-w) + var(--col-gap)));
 }
 
+.branch-focus-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.branch-focus-row[data-branch-stack] {
+  --branch-side-width: clamp(24px, 7cqw, 38px);
+  --branch-overlap: 28px;
+  grid-template-columns: var(--branch-side-width) minmax(0, 1fr) var(--branch-side-width);
+  isolation: isolate;
+}
+
+.branch-focus-nav {
+  grid-area: 1 / 2 / 2 / 3;
+  margin-bottom: 12px;
+}
+
+.branch-focus-nav button[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.branch-focus-message {
+  grid-area: 2 / 1 / 3 / -1;
+}
+
+.branch-focus-front {
+  grid-column: 2;
+  z-index: 1;
+  align-self: stretch;
+}
+
+.branch-focus-preview {
+  grid-row: 2;
+  width: calc(100% + var(--branch-overlap));
+  min-width: 0;
+  margin-block: 14px 10px;
+  scale: 0.9;
+}
+
+.branch-focus-previous {
+  grid-column: 1;
+  justify-self: start;
+  transform-origin: calc(100% - var(--branch-overlap)) top;
+}
+
+.branch-focus-next {
+  grid-column: 3;
+  justify-self: end;
+  transform-origin: var(--branch-overlap) top;
+}
+
+.branch-focus-previous .branch-preview-card { padding-inline-end: var(--branch-overlap); }
+.branch-focus-next .branch-preview-card { padding-inline-start: var(--branch-overlap); }
+
+.branch-preview-trigger { min-height: 128px; justify-content: center; }
+.branch-preview-heading { justify-content: center; }
+
+.branch-preview-label,
+.branch-preview-replies,
+.branch-preview-text { display: none; }
+
+.branch-focus-continuation {
+  grid-area: 3 / 1 / 4 / -1;
+  margin-top: 20px;
+}
+
+@container (min-width: 40rem) {
+  .branch-focus-message:not(.branch-focus-front) {
+    width: 100%;
+    max-width: var(--col-w);
+    justify-self: center;
+  }
+}
+
+@container (min-width: 52rem) {
+  .branch-focus-row[data-branch-stack] {
+    --branch-overlap: 44px;
+    grid-template-columns: minmax(0, 1fr) min(57%, var(--col-w)) minmax(0, 1fr);
+  }
+
+  .branch-preview-trigger { min-height: 0; padding: 14px; }
+  .branch-preview-heading { justify-content: space-between; }
+  .branch-focus-previous .branch-preview-heading { flex-direction: row-reverse; }
+  .branch-preview-label { display: block; }
+  .branch-preview-replies { display: flex; }
+  .branch-preview-text { display: -webkit-box; -webkit-line-clamp: 9; }
+}
+
 /* Long user prompt soft-fade clamp */
 .user-content-clamped {
   max-height: 220px;

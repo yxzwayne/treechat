@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: treechat-demo
+    runtime: node
+    plan: free
+    branch: public-demo
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run demo
+    healthCheckPath: /health
+    domains:
+      - treechat.yxzwayne.com
+    envVars:
+      - key: NODE_VERSION
+        value: 22.22.1

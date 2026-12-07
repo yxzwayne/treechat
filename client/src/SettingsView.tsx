@@ -19,7 +19,7 @@ const THEME_OPTIONS: Array<{ value: ThemeMode; label: string; icon: React.Compon
 
 export default function SettingsView() {
   const navigate = useNavigate()
-  const { store, models, defaultModel, labels, theme, setTheme } = useApp()
+  const { store, models, defaultModel, demo, labels, theme, setTheme } = useApp()
   const topology = useTopology(store)
   const systemPrompt = useNodeContent(store, topology.rootId)
 
@@ -132,18 +132,20 @@ export default function SettingsView() {
                 </ul>
               )}
 
-              <div>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => navigate('/models')}
-                  className="h-8 gap-1.5 text-sm font-normal"
-                >
-                  Manage models
-                  <ArrowUpRight className="size-3.5 text-muted-foreground" />
-                </Button>
-              </div>
+              {!demo && (
+                <div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => navigate('/models')}
+                    className="h-8 gap-1.5 text-sm font-normal"
+                  >
+                    Manage models
+                    <ArrowUpRight className="size-3.5 text-muted-foreground" />
+                  </Button>
+                </div>
+              )}
             </div>
           </section>
 

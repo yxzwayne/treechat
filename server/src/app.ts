@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { TurnStreamEvent } from '@treechat/shared'
+import type { ModelsResponse, TurnStreamEvent } from '@treechat/shared'
 import cors from 'cors'
 import express, { type Express, type Request, type Response } from 'express'
 
@@ -16,6 +16,9 @@ export type AppDeps = {
   turnEngine: TurnEngine
   serveClient?: boolean
   staticDir?: string
+  allowCrossOrigin?: boolean
+  jsonLimit?: string
+  demo?: ModelsResponse['demo']
 }
 
 function sendError(res: Response, err: unknown, fallback: string): void {
@@ -36,8 +39,8 @@ export function createApp(deps: AppDeps): Express {
   const { sessionStore, modelRegistry, turnEngine } = deps
   const app = express()
 
-  app.use(cors())
-  app.use(express.json({ limit: '2mb' }))
+  if (deps.allowCrossOrigin !== false) app.use(cors())
+  app.use(express.json({ limit: deps.jsonLimit ?? '2mb' }))
 
   app.get('/health', async (_req: Request, res: Response) => {
     try {
@@ -53,7 +56,7 @@ export function createApp(deps: AppDeps): Express {
   app.get('/api/models', async (_req: Request, res: Response) => {
     try {
       const payload = await modelRegistry.getEnabledPayload()
-      res.json(payload)
+      res.json(deps.demo ? { ...payload, demo: deps.demo } : payload)
     } catch (err) {
       sendError(res, err, 'Failed to load models')
     }
@@ -195,7 +198,7 @@ export function createApp(deps: AppDeps): Express {
   })
 
   app.post('/api/conversations/:id/streams/:nodeId/abort', (req: Request, res: Response) => {
-    const aborted = turnEngine.abortStream(String(req.params.nodeId))
+    const aborted = turnEngine.abortStream(String(req.params.nodeId), String(req.params.id))
     res.json({ ok: true, aborted })
   })
 
