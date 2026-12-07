@@ -301,7 +301,7 @@ export default function ConversationView() {
           </p>
         )}
         {topology.loading ? (
-          <div className="flex max-w-[var(--col-w)] flex-col gap-4">
+          <div className="mx-auto flex max-w-[var(--col-w)] flex-col gap-4">
             <Skeleton className="h-20 w-full rounded-xl" />
             <Skeleton className="h-32 w-full rounded-xl" />
           </div>
