@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import type { TurnStreamEvent } from '@treechat/shared'
 import cors from 'cors'
 import express, { type Express, type Request, type Response } from 'express'
+import rateLimit from 'express-rate-limit'
 
 import { isHttpError } from './errors.js'
 import type { ModelRegistry } from './model-registry.js'
@@ -257,8 +258,14 @@ export function createApp(deps: AppDeps): Express {
       )
     } else {
       const indexPath = path.join(resolvedDir, 'index.html')
+      const clientFallbackLimiter = rateLimit({
+        windowMs: 15 * 60 * 1000,
+        limit: 600,
+        standardHeaders: 'draft-8',
+        legacyHeaders: false,
+      })
       app.use(express.static(resolvedDir))
-      app.get('*', (req: Request, res: Response) => {
+      app.get('*', clientFallbackLimiter, (req: Request, res: Response) => {
         if (req.path.startsWith('/api') || req.path.startsWith('/health')) {
           res.status(404).json({ error: 'Not found' })
           return
