@@ -443,7 +443,7 @@
 
 .branch-focus-nav {
   grid-area: 1 / 2 / 2 / 3;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .branch-focus-nav button[aria-disabled="true"] {
@@ -459,13 +459,27 @@
   grid-column: 2;
   z-index: 1;
   align-self: stretch;
+  display: flex;
+  flex-direction: column;
+}
+
+.branch-focus-front .branch-focus-continuation {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.branch-focus-front .branch-focus-continuation > .contents > .branch-focus-message {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
 }
 
 .branch-focus-preview {
   grid-row: 2;
   width: calc(100% + var(--branch-overlap));
   min-width: 0;
-  margin-block: 14px 10px;
+  margin-block: 8px 6px;
   scale: 0.9;
 }
 
@@ -493,7 +507,7 @@
 
 .branch-focus-continuation {
   grid-area: 3 / 1 / 4 / -1;
-  margin-top: 20px;
+  margin-top: 12px;
 }
 
 @container (min-width: 40rem) {
@@ -510,7 +524,7 @@
     grid-template-columns: minmax(0, 1fr) min(57%, var(--col-w)) minmax(0, 1fr);
   }
 
-  .branch-preview-trigger { min-height: 0; padding: 14px; }
+  .branch-preview-trigger { min-height: 0; padding: 12px; }
   .branch-preview-heading { justify-content: space-between; }
   .branch-focus-previous .branch-preview-heading { flex-direction: row-reverse; }
   .branch-preview-label { display: block; }
@@ -613,7 +627,7 @@
 .tc-markdown blockquote {
   margin: 0 0 0.85rem;
   padding: 0.15rem 0 0.15rem 0.9rem;
-  border-left: 3px solid var(--primary);
+  border-left: 2px solid var(--border);
   color: var(--muted-foreground);
 }
 

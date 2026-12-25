@@ -76,6 +76,7 @@ export type MessageControls = {
 type Props = MessageControls & {
   nodeId: string
   selectOnClick?: boolean
+  dockComposer?: boolean
   siblingIndex?: number
   siblingCount?: number
 }
@@ -91,6 +92,7 @@ const MessageNode = React.memo(function MessageNode({
   labels,
   callbacks,
   selectOnClick = false,
+  dockComposer = false,
   siblingIndex = 0,
   siblingCount = 1,
 }: Props) {
@@ -146,7 +148,13 @@ const MessageNode = React.memo(function MessageNode({
   }
 
   return (
-    <div className="flex flex-col gap-2">
+    <div
+      className={cn(
+        'flex flex-col',
+        dockComposer && showComposer ? 'flex-1' : 'gap-1.5',
+        dockComposer && !showComposer && 'flex-1'
+      )}
+    >
       {siblingCount > 1 && (
         <div className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
           <GitBranch className="size-3 text-primary" />
@@ -161,7 +169,8 @@ const MessageNode = React.memo(function MessageNode({
         data-node-role={node.role}
         onClick={selectOnClick ? () => callbacks.onSelect(node.id) : undefined}
         className={cn(
-          'w-full rounded-xl px-5 py-4 transition-colors',
+          'w-full rounded-xl px-4 py-3 transition-colors',
+          dockComposer && showComposer && 'flex-1 pb-2',
           node.role === 'user'
             ? 'bg-card text-card-foreground'
             : 'bg-transparent',
@@ -238,15 +247,15 @@ const MessageNode = React.memo(function MessageNode({
         )}
 
         <div
-          className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"
+          className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex min-w-0 items-center gap-2">
             {node.role === 'user' && <span className="font-medium text-muted-foreground">You</span>}
             {node.role === 'assistant' && node.model && (
-              <Badge variant="muted" className="max-w-[240px] truncate font-normal">
+              <span className="max-w-[240px] truncate text-muted-foreground">
                 {labels[node.model] || node.model}
-              </Badge>
+              </span>
             )}
             {node.status === 'aborted' && <Badge variant="accent">Stopped</Badge>}
             {node.status === 'error' && <Badge variant="destructive">Error</Badge>}
@@ -447,12 +456,13 @@ const MessageNode = React.memo(function MessageNode({
 
       {showComposer && (
         <Composer
-          placeholder={isLeaf ? 'Respond to this branch…' : 'Create a new branch from this message…'}
+          placeholder={isLeaf ? 'Reply…' : 'Reply on a new branch…'}
           models={models}
           defaultModel={defaultModel}
           initialModel={node.model || lastModel || defaultModel}
           labels={labels}
           autoFocus={!isLeaf && branchComposerOpen}
+          docked={dockComposer}
           onSend={(text, model) => {
             setBranchComposerOpen(false)
             callbacks.onSendFrom(node.id, text, model)
@@ -469,8 +479,7 @@ const MessageNode = React.memo(function MessageNode({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this branch?</AlertDialogTitle>
             <AlertDialogDescription>
-              Deleting a message hides it and every child message in its branch from your
-              conversation and model context.
+              This removes this message and all replies below it.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -5,9 +5,8 @@ import { AlertCircle } from 'lucide-react'
 
 import PageHeader from '@/components/PageHeader'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -162,7 +161,6 @@ export default function ModelsView() {
       <div className="mx-auto flex max-w-6xl flex-col gap-8 px-6 pb-16">
         <PageHeader
           title="Models"
-          description="Search the OpenRouter catalog, choose enabled models, and pick your default."
           backLabel="Back to settings"
           onBack={() => navigate('/settings')}
           actions={
@@ -176,17 +174,14 @@ export default function ModelsView() {
         <Card>
           <CardHeader>
             <CardTitle>Add model</CardTitle>
-            <CardDescription>
-              Search the cached OpenRouter catalog by name, ID, or provider.
-            </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_220px]">
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search model by name or slug…"
-                aria-label="Search model by name or slug"
+                placeholder="Search models…"
+                aria-label="Search models"
               />
               <Select
                 value={provider || ALL_PROVIDERS_VALUE}
@@ -208,7 +203,7 @@ export default function ModelsView() {
               </Select>
             </div>
 
-            <div className="text-xs text-muted-foreground tabular-nums">
+            <div className="h-4 text-xs text-muted-foreground tabular-nums">
               {searchLoading
                 ? 'Loading models…'
                 : `Showing ${searchRows.length} of ${searchTotal} models`}
@@ -233,29 +228,32 @@ export default function ModelsView() {
               <TableBody>
                 {searchRows.map((row) => {
                   const alreadyEnabled = enabledSet.has(row.id)
+                  const canEnable = !alreadyEnabled && mutatingModelId !== row.id
+                  const handleEnable = () =>
+                    void runMutation(
+                      row.id,
+                      () => enableModel(row.id),
+                      'Failed to enable model'
+                    )
                   return (
-                    <TableRow key={row.id}>
+                    <TableRow
+                      key={row.id}
+                      onClick={canEnable ? handleEnable : undefined}
+                      className={canEnable ? 'cursor-pointer' : undefined}
+                    >
                       <TableCell className="font-mono text-xs">{row.id}</TableCell>
                       <TableCell className="font-medium">{row.name}</TableCell>
-                      <TableCell>
-                        <Badge variant="muted">{row.provider}</Badge>
-                      </TableCell>
+                      <TableCell className="text-muted-foreground">{row.provider}</TableCell>
                       <TableCell className="tabular-nums text-muted-foreground">
                         {formatContextLength(row.context_length)}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                         <Button
                           type="button"
                           variant={alreadyEnabled ? 'secondary' : 'default'}
                           size="sm"
-                          onClick={() =>
-                            void runMutation(
-                              row.id,
-                              () => enableModel(row.id),
-                              'Failed to enable model'
-                            )
-                          }
-                          disabled={alreadyEnabled || mutatingModelId === row.id}
+                          onClick={handleEnable}
+                          disabled={!canEnable}
                         >
                           {alreadyEnabled ? 'Enabled' : 'Enable'}
                         </Button>
@@ -278,17 +276,10 @@ export default function ModelsView() {
         <Card>
           <CardHeader>
             <CardTitle>Enabled models</CardTitle>
-            <CardDescription>
-              Enabled models appear in the composer selector and run in parallel when using Send all.
-            </CardDescription>
           </CardHeader>
           <CardContent>
             {enabledLoading ? (
-              <div className="flex flex-col gap-2">
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-10 w-full" />
-              </div>
+              <Skeleton className="h-32 w-full rounded-xl" />
             ) : (
               <Table>
                 <TableHeader>
@@ -303,58 +294,66 @@ export default function ModelsView() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {enabledRows.map((row) => (
-                    <TableRow key={row.id}>
-                      <TableCell className="font-mono text-xs">{row.id}</TableCell>
-                      <TableCell className="font-medium">{row.name}</TableCell>
-                      <TableCell className="tabular-nums text-muted-foreground">
-                        {formatCreated(row.created)}
-                      </TableCell>
-                      <TableCell
-                        className="max-w-[320px] truncate text-muted-foreground"
-                        title={row.description || ''}
+                  {enabledRows.map((row) => {
+                    const isDefault = defaultId === row.id
+                    const canSetDefault = !isDefault && mutatingModelId !== row.id
+                    const handleSetDefault = () =>
+                      void runMutation(
+                        row.id,
+                        () => setDefaultModel(row.id),
+                        'Failed to set default model'
+                      )
+                    return (
+                      <TableRow
+                        key={row.id}
+                        onClick={canSetDefault ? handleSetDefault : undefined}
+                        className={canSetDefault ? 'cursor-pointer' : undefined}
                       >
-                        {row.description || '-'}
-                      </TableCell>
-                      <TableCell className="tabular-nums text-muted-foreground">
-                        {formatContextLength(row.context_length)}
-                      </TableCell>
-                      <TableCell>
-                        <input
-                          type="radio"
-                          name="default-model"
-                          checked={defaultId === row.id}
-                          onChange={() =>
-                            void runMutation(
-                              row.id,
-                              () => setDefaultModel(row.id),
-                              'Failed to set default model'
-                            )
-                          }
-                          disabled={mutatingModelId === row.id}
-                          aria-label={`Set ${row.id} as default model`}
-                          className="size-4 accent-[var(--primary)] cursor-pointer"
-                        />
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          size="sm"
-                          onClick={() =>
-                            void runMutation(
-                              row.id,
-                              () => disableModel(row.id),
-                              'Failed to remove model'
-                            )
-                          }
-                          disabled={enabledRows.length <= 1 || mutatingModelId === row.id}
+                        <TableCell className="font-mono text-xs">{row.id}</TableCell>
+                        <TableCell className="font-medium">{row.name}</TableCell>
+                        <TableCell className="tabular-nums text-muted-foreground">
+                          {formatCreated(row.created)}
+                        </TableCell>
+                        <TableCell
+                          className="max-w-[320px] truncate text-muted-foreground"
+                          title={row.description || ''}
                         >
-                          Remove
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                          {row.description || '-'}
+                        </TableCell>
+                        <TableCell className="tabular-nums text-muted-foreground">
+                          {formatContextLength(row.context_length)}
+                        </TableCell>
+                        <TableCell onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="radio"
+                            name="default-model"
+                            checked={isDefault}
+                            onChange={handleSetDefault}
+                            disabled={mutatingModelId === row.id}
+                            aria-label={`Set ${row.id} as default model`}
+                            className="size-4 accent-[var(--primary)] cursor-pointer"
+                          />
+                        </TableCell>
+                        <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="sm"
+                            onClick={() =>
+                              void runMutation(
+                                row.id,
+                                () => disableModel(row.id),
+                                'Failed to remove model'
+                              )
+                            }
+                            disabled={enabledRows.length <= 1 || mutatingModelId === row.id}
+                          >
+                            Remove
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
                   {enabledRows.length === 0 && (
                     <TableRow>
                       <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">

@@ -35,10 +35,11 @@ type BranchRowProps = Omit<BranchTreeProps, 'rootId'> & {
   parentId: string
   selectedChildren: Map<string, string>
   continuation?: boolean
+  insideBranchCard?: boolean
 }
 
 function BranchRow({
-  parentId, selectedChildren, continuation, expanded, subtreeCols, ...messageProps
+  parentId, selectedChildren, continuation, insideBranchCard = false, expanded, subtreeCols, ...messageProps
 }: BranchRowProps) {
   const { nodes, store, labels, callbacks } = messageProps
   const children = nodes[parentId].children
@@ -46,6 +47,7 @@ function BranchRow({
   const previous = children[activeIndex - 1]
   const next = children[activeIndex + 1]
   const stacked = !expanded && children.length > 1
+  const inBranchCard = stacked || insideBranchCard
   const visible = expanded ? children : [children[activeIndex], previous, next].filter(Boolean)
   const navigation = useRef<HTMLDivElement>(null)
 
@@ -97,6 +99,7 @@ function BranchRow({
         const showFull = expanded || id === children[activeIndex]
         const columns = subtreeCols.get(id) ?? 1
         const linearContinuation = columns === 1
+        const hasInnerContinuation = linearContinuation && node.children.length > 0
         const childRow = showFull && node.children.length > 0 && (
           <BranchRow
             {...messageProps}
@@ -105,6 +108,7 @@ function BranchRow({
             subtreeCols={subtreeCols}
             expanded={expanded}
             continuation
+            insideBranchCard={inBranchCard && linearContinuation}
           />
         )
         return (
@@ -126,6 +130,7 @@ function BranchRow({
                     {...messageProps}
                     nodeId={id}
                     selectOnClick={expanded}
+                    dockComposer={inBranchCard && !hasInnerContinuation}
                     siblingIndex={index}
                     siblingCount={expanded ? children.length : 1}
                   />
@@ -179,7 +184,7 @@ function BranchPreview({ node, nodes, store, label, index, direction, onOpen }: 
       <button
         type="button"
         aria-label={`Open branch ${index}, ${label}`}
-        className="branch-preview-trigger flex w-full cursor-pointer flex-col gap-2.5 rounded-xl text-left hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        className="branch-preview-trigger flex w-full cursor-pointer flex-col gap-2 rounded-xl text-left hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         onClick={() => onOpen(node.id)}
       >
         <span className="branch-preview-heading flex w-full items-center gap-2 text-xs font-medium text-muted-foreground">
@@ -193,7 +198,7 @@ function BranchPreview({ node, nodes, store, label, index, direction, onOpen }: 
       </button>
 
       {visibleReplies.length > 0 && (
-        <div className="branch-preview-replies flex-col gap-1 px-3.5 pb-2.5">
+        <div className="branch-preview-replies flex-col gap-1 px-3 pb-2">
           <Separator />
           <span className="pt-1.5 text-xs text-muted-foreground">
             {node.children.length} {node.children.length === 1 ? 'reply' : 'replies'}
