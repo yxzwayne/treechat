@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { GitBranch, Info, PanelLeftClose, PanelLeftOpen, SquarePen } from 'lucide-react'
+import { Columns3, Focus, GitBranch, Info, PanelLeftClose, PanelLeftOpen, SquarePen } from 'lucide-react'
 
 import Composer from '@/components/Composer'
+import ConversationBranches from '@/components/ConversationBranches'
 import LeftSidebar from '@/components/LeftSidebar'
-import MessageNode, { type NodeCallbacks } from '@/components/MessageNode'
+import type { NodeCallbacks } from '@/components/MessageNode'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -22,7 +22,7 @@ function lastModelStorageKey(conversationId: string | null): string {
 export default function ConversationView() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { store, models, defaultModel, labels, refreshConversations, showToast } = useApp()
+  const { store, models, defaultModel, demo, labels, refreshConversations, showToast } = useApp()
   const topology = useTopology(store)
 
   const [leftOpen, setLeftOpen] = useState<boolean>(() => {
@@ -37,6 +37,7 @@ export default function ConversationView() {
   })
 
   const [preferredModelId, setPreferredModelId] = useState<string | null>(null)
+  const [branchesExpanded, setBranchesExpanded] = useState(false)
 
   useEffect(() => {
     if (!id) {
@@ -160,6 +161,26 @@ export default function ConversationView() {
 
   const root = topology.nodes[topology.rootId]
   const totalLeafColumns = topology.subtreeCols.get(topology.rootId) ?? 1
+  const canExpandBranches = !topology.loading && totalLeafColumns > 1
+  const toggleBranches = useCallback(() => setBranchesExpanded(expanded => !expanded), [])
+
+  useEffect(() => {
+    if (!canExpandBranches) return
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.repeat || event.isComposing) return
+      if (!event.metaKey || !event.shiftKey || event.altKey || event.ctrlKey) return
+      if (event.key.toLowerCase() !== 'c') return
+      if (event.target instanceof Element && event.target.closest('textarea, input, [contenteditable="true"]')) return
+
+      event.preventDefault()
+      toggleBranches()
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [canExpandBranches, toggleBranches])
+
   const headerTitle = topology.conversationId
     ? topology.summary?.trim() || 'Untitled conversation'
     : ''
@@ -225,56 +246,74 @@ export default function ConversationView() {
             <h1 className="truncate text-sm font-medium text-foreground">{headerTitle}</h1>
           )}
 
-          {root && root.children.length > 0 && totalLeafColumns > 1 && (
-            <Badge variant="accent" className="shrink-0 gap-1 font-normal tabular-nums">
-              <GitBranch className="size-3" />
+          {canExpandBranches && (
+            <span className="hidden shrink-0 items-center gap-1 text-xs text-muted-foreground tabular-nums sm:inline-flex">
+              <GitBranch className="size-3" aria-hidden="true" />
               {totalLeafColumns} branches
-            </Badge>
+            </span>
           )}
         </div>
+        {canExpandBranches && (
+          <div className="flex shrink-0 items-center gap-1">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="rounded-full"
+                  onClick={toggleBranches}
+                  aria-keyshortcuts="Meta+Shift+C"
+                  aria-label={branchesExpanded ? 'Focus one branch' : 'Expand all branches'}
+                >
+                  {branchesExpanded ? <Focus /> : <Columns3 />}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" align="end" className="flex items-center gap-2.5 px-3 py-1.5">
+                <span>{branchesExpanded ? 'Focus one branch' : 'Expand all branches'}</span>
+                <kbd className="rounded border border-border px-1.5 py-0.5 font-sans" aria-label="Command Shift C">⌘⇧C</kbd>
+              </TooltipContent>
+            </Tooltip>
+          </div>
+        )}
       </header>
 
       {leftOpen && <LeftSidebar onClose={() => setLeftOpen(false)} />}
 
       <main
         className={cn(
-          'h-full overflow-auto scroll-pt-[calc(var(--topbar-h)+12px)] px-4 pb-16 pt-[calc(var(--topbar-h)+16px)] pr-10',
+          'h-full overflow-auto scroll-pt-[calc(var(--topbar-h)+8px)] px-4 pb-10 pt-[calc(var(--topbar-h)+8px)]',
+          branchesExpanded && canExpandBranches && 'pr-8',
           leftOpen && 'md:ml-[var(--sidebar-w)]'
         )}
       >
+        {demo && (
+          <p className="mx-auto mb-3 max-w-[var(--col-w)] text-sm leading-relaxed text-muted-foreground">
+            <span className="font-medium text-foreground">Public demo.</span>{' '}
+            {demo.liveReplies
+              ? 'Try up to 4 free replies a day, or browse the examples.'
+              : 'Browse the examples. Live replies are off.'}
+          </p>
+        )}
         {topology.loading ? (
-          <div className="flex max-w-[var(--col-w)] flex-col gap-4">
-            <Skeleton className="h-20 w-full rounded-xl" />
-            <Skeleton className="h-32 w-full rounded-xl" />
+          <div className="mx-auto max-w-[var(--col-w)]">
+            <Skeleton className="h-40 w-full rounded-2xl" />
           </div>
         ) : !root || root.children.length === 0 ? (
           <div className="mx-auto flex min-h-[calc(100%-3rem)] max-w-[var(--col-w)] flex-col justify-center gap-4">
             {topology.conversationId ? (
               <Alert variant="info">
                 <Info />
-                <AlertDescription>
-                  This conversation is empty. Send a message below to begin, or branch later by
-                  editing a prompt or retrying a response.
-                </AlertDescription>
+                <AlertDescription>No messages yet. Send a message to start.</AlertDescription>
               </Alert>
             ) : (
-              <div className="flex flex-col gap-1.5 px-1">
-                <h2 className="text-2xl font-semibold tracking-tight text-foreground">
-                  Start a branching conversation
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  Send to one model or compare every enabled model side by side. Edit any prompt or
-                  retry any reply without losing earlier paths.
-                </p>
-              </div>
+              <h2 className="px-1 text-2xl font-semibold tracking-tight text-foreground">
+                Start a conversation
+              </h2>
             )}
 
             <Composer
-              placeholder={
-                topology.conversationId
-                  ? 'Send a message…'
-                  : 'Ask a question or explore an idea…'
-              }
+              placeholder={topology.conversationId ? 'Message…' : 'Ask anything…'}
               models={models}
               defaultModel={defaultModel}
               initialModel={preferredModelId ?? lastModel}
@@ -284,34 +323,19 @@ export default function ConversationView() {
             />
           </div>
         ) : (
-          <div className="flex items-start gap-[var(--col-gap)]">
-            {root.children.map((childId, idx) => {
-              const cols = topology.subtreeCols.get(childId) ?? 1
-              const extra = Math.max(0, cols - 1)
-              return (
-                <div
-                  className="tree-column flex flex-col gap-2"
-                  key={childId}
-                  style={{ ['--extra-cols' as string]: extra }}
-                >
-                  <MessageNode
-                    nodeId={childId}
-                    nodes={topology.nodes}
-                    selectedLeafId={topology.selectedLeafId}
-                    subtreeCols={topology.subtreeCols}
-                    store={store}
-                    models={models}
-                    defaultModel={defaultModel}
-                    lastModel={lastModel}
-                    labels={labels}
-                    callbacks={callbacks}
-                    siblingIndex={idx}
-                    siblingCount={root.children.length}
-                  />
-                </div>
-              )
-            })}
-          </div>
+          <ConversationBranches
+            rootId={root.id}
+            nodes={topology.nodes}
+            selectedLeafId={topology.selectedLeafId}
+            subtreeCols={topology.subtreeCols}
+            expanded={branchesExpanded && canExpandBranches}
+            store={store}
+            models={models}
+            defaultModel={defaultModel}
+            lastModel={lastModel}
+            labels={labels}
+            callbacks={callbacks}
+          />
         )}
       </main>
     </div>

@@ -4,8 +4,8 @@ import { AlertCircle, ArrowUpRight, Monitor, Moon, Sun } from 'lucide-react'
 
 import PageHeader from '@/components/PageHeader'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { type ThemeMode, useApp } from '@/store/app-context'
@@ -19,7 +19,7 @@ const THEME_OPTIONS: Array<{ value: ThemeMode; label: string; icon: React.Compon
 
 export default function SettingsView() {
   const navigate = useNavigate()
-  const { store, models, defaultModel, labels, theme, setTheme } = useApp()
+  const { store, models, defaultModel, demo, labels, theme, setTheme } = useApp()
   const topology = useTopology(store)
   const systemPrompt = useNodeContent(store, topology.rootId)
 
@@ -51,21 +51,17 @@ export default function SettingsView() {
 
   return (
     <div className="min-h-dvh bg-background text-foreground">
-      <div className="mx-auto flex max-w-4xl flex-col gap-12 px-6 pb-16">
+      <div className="mx-auto flex max-w-4xl flex-col gap-10 px-6 pb-16">
         <PageHeader
           title="Settings"
-          description="Preferences for appearance, available models, and the active system prompt."
           onBack={navigateBackToChat}
         />
 
-        <main className="flex flex-col gap-12">
+        <main className="flex flex-col gap-10">
           {/* Appearance */}
           <section className="grid grid-cols-1 gap-4 md:grid-cols-[220px_minmax(0,1fr)] md:gap-10">
             <div className="flex flex-col gap-1">
               <h2 className="text-sm font-semibold text-foreground">Appearance</h2>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Match your system theme or pin light or dark mode.
-              </p>
             </div>
 
             <div className="flex items-start">
@@ -101,13 +97,13 @@ export default function SettingsView() {
             <div className="flex flex-col gap-1">
               <h2 className="text-sm font-semibold text-foreground">Models</h2>
               <p className="text-xs leading-relaxed text-muted-foreground">
-                Enabled models appear in the composer picker and run together on Send all.
+                Used in the model picker and Send all.
               </p>
             </div>
 
             <div className="flex flex-col gap-3">
               {models.length === 0 ? (
-                <div className="text-sm text-muted-foreground">Loading models…</div>
+                <Skeleton className="h-14 w-full rounded-xl" />
               ) : (
                 <ul className="flex flex-col gap-1.5" aria-label="Enabled models">
                   {models.map((id) => {
@@ -125,25 +121,29 @@ export default function SettingsView() {
                             {id}
                           </span>
                         </div>
-                        {isDefault && <Badge variant="accent">Default</Badge>}
+                        {isDefault && (
+                          <span className="shrink-0 text-xs text-muted-foreground">Default</span>
+                        )}
                       </li>
                     )
                   })}
                 </ul>
               )}
 
-              <div>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => navigate('/models')}
-                  className="h-8 gap-1.5 text-sm font-normal"
-                >
-                  Manage models
-                  <ArrowUpRight className="size-3.5 text-muted-foreground" />
-                </Button>
-              </div>
+              {!demo && (
+                <div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => navigate('/models')}
+                    className="h-8 gap-1.5 text-sm font-normal"
+                  >
+                    Manage models
+                    <ArrowUpRight className="size-3.5 text-muted-foreground" />
+                  </Button>
+                </div>
+              )}
             </div>
           </section>
 
@@ -153,8 +153,8 @@ export default function SettingsView() {
               <h2 className="text-sm font-semibold text-foreground">System prompt</h2>
               <p className="text-xs leading-relaxed text-muted-foreground">
                 {topology.conversationId
-                  ? 'Applies to the current conversation and updates the default for new chats.'
-                  : 'Default instructions attached to every new conversation.'}
+                  ? 'Applies to this chat and new chats.'
+                  : 'Default for new chats.'}
               </p>
             </div>
 

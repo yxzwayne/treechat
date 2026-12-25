@@ -16,6 +16,7 @@
     "build:client": "npm run build --workspace=@treechat/client",
     "build": "npm run build:shared && npm run build:server && npm run build:client",
     "start": "SERVE_CLIENT=1 npm run start --workspace=@treechat/server",
+    "demo": "npm run demo --workspace=@treechat/server",
     "test-instance": "npm run test-instance --workspace=@treechat/server",
     "dev:test-instance": "npm run dev:test-instance --workspace=@treechat/server",
     "typecheck": "npm run typecheck --workspace=@treechat/shared && npm run typecheck --workspace=@treechat/server && npm run typecheck --workspace=@treechat/client",

@@ -131,11 +131,11 @@ export default function LeftSidebar({ onClose }: { onClose: () => void }) {
         {/* Reserve top bar height for the anchored Treechat wordmark + toggle + new-chat controls */}
         <div className="h-[var(--topbar-h)] shrink-0" />
 
-        <div className="flex min-h-0 flex-1 flex-col px-3 pb-3 pt-1">
+        <div className="flex min-h-0 flex-1 flex-col px-2.5 pb-2.5 pt-1">
           <Button
             type="button"
             variant="ghost"
-            className="mb-2 w-full justify-start gap-2.5 px-2 text-sm font-normal text-sidebar-foreground"
+            className="mb-1.5 w-full justify-start gap-2.5 px-2 text-sm font-normal text-sidebar-foreground"
             onClick={() => {
               store.resetToDraft()
               navigate('/')
@@ -147,7 +147,7 @@ export default function LeftSidebar({ onClose }: { onClose: () => void }) {
           </Button>
 
           {conversations.length > 0 && (
-            <div className="relative mb-3">
+            <div className="relative mb-2">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={filterQuery}
@@ -169,7 +169,7 @@ export default function LeftSidebar({ onClose }: { onClose: () => void }) {
             </div>
           )}
 
-        <div className="mb-1.5 px-2 text-sm font-medium text-muted-foreground">History</div>
+        <div className="mb-1 px-2 text-sm font-medium text-muted-foreground">History</div>
 
         <nav aria-label="Conversation history" className="min-h-0 flex-1 overflow-y-auto pr-0.5">
           <div className="flex flex-col gap-0.5">
@@ -196,7 +196,7 @@ export default function LeftSidebar({ onClose }: { onClose: () => void }) {
                   }}
                   title={it.preview || 'Untitled'}
                   className={cn(
-                    'tc-sidebar-row group relative flex items-center justify-between gap-1 rounded-md px-2 py-2 text-sm cursor-pointer',
+                    'tc-sidebar-row group relative flex items-center justify-between gap-1 rounded-md px-2 py-1.5 text-sm cursor-pointer',
                     isActive
                       ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground'
                       : 'text-sidebar-foreground/85 hover:text-sidebar-accent-foreground'
@@ -258,7 +258,7 @@ export default function LeftSidebar({ onClose }: { onClose: () => void }) {
                           role="status"
                           className="absolute left-2 top-full z-40 mt-1 rounded-lg bg-popover px-2.5 py-1 text-xs text-popover-foreground shadow-lg"
                         >
-                          Limit to chat summary is 100 characters.
+                          100 character limit.
                         </div>
                       )}
                     </div>
@@ -368,9 +368,8 @@ export default function LeftSidebar({ onClose }: { onClose: () => void }) {
             <AlertDialogHeader>
               <AlertDialogTitle>Delete conversation?</AlertDialogTitle>
               <AlertDialogDescription>
-                This permanently removes{' '}
-                <span className="font-medium text-foreground">{confirmPreview}</span> and its
-                session file from disk.
+                <span className="font-medium text-foreground">{confirmPreview}</span> will be
+                permanently deleted.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

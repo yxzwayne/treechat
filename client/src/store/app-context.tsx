@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import type { ConversationListItem, EnabledModelsDetailedResponse } from '@treechat/shared'
+import type { ConversationListItem, EnabledModelsDetailedResponse, ModelsResponse } from '@treechat/shared'
 
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { fetchAllowedModels, listConversations } from '@/lib/api'
@@ -15,6 +15,7 @@ type AppContextValue = {
   cycleTheme: () => void
   models: string[]
   defaultModel: string
+  demo: ModelsResponse['demo']
   labels: Record<string, string>
   modelsLoading: boolean
   modelsError: string | null
@@ -43,6 +44,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const [models, setModels] = useState<string[]>([])
   const [defaultModel, setDefaultModel] = useState<string>('')
+  const [demo, setDemo] = useState<ModelsResponse['demo']>()
   const [labels, setLabels] = useState<Record<string, string>>({})
   const [modelsLoading, setModelsLoading] = useState(true)
   const [modelsError, setModelsError] = useState<string | null>(null)
@@ -95,6 +97,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const payload = await fetchAllowedModels()
       setModels(payload.models)
       setDefaultModel(payload.default)
+      setDemo(payload.demo)
       setLabels(payload.labels || {})
     } catch (err) {
       setModelsError(err instanceof Error ? err.message : 'Failed to load models')
@@ -142,6 +145,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       cycleTheme,
       models,
       defaultModel,
+      demo,
       labels,
       modelsLoading,
       modelsError,
@@ -159,6 +163,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       cycleTheme,
       models,
       defaultModel,
+      demo,
       labels,
       modelsLoading,
       modelsError,

@@ -128,6 +128,7 @@ export type CatalogModel = {
 }
 
 export type ModelsResponse = {
+  demo?: { liveReplies: boolean }
   models: string[]
   default: string
   labels: Record<string, string>

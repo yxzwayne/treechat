@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "start": "node dist/index.js",
+    "demo": "node dist/demo.js",
     "test-instance": "node dist/test-instance.js",
     "dev:test-instance": "tsx src/test-instance.ts",
     "build": "tsc -p tsconfig.json",
